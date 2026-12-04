@@ -48,8 +48,8 @@ class Song(models.Model):
                   "Empty for songs made on the website.",
     )
     created = models.DateTimeField(default=timezone.now)
-    # Not auto_now: the import sets it from the file's git history.
-    updated_at = models.DateTimeField(default=timezone.now)
+    # Set on every save. The import saves a song only when its markdown changed.
+    updated_at = models.DateTimeField(auto_now=True)
 
     objects = SongQuerySet.as_manager()
 

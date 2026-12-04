@@ -52,7 +52,7 @@ Each night while I'm sleeping oh, so lonely
 | `/`, `/songs/`, `/songs/<slug>/`, `/tags/{featured,learn,review}/` | Same URLs and slugs |
 | Home page: featured, learn and review groups, sorted by title | Home view with three collections |
 | Song preview: the title, then the lyrics cut to 70 characters at a word boundary, with "..." | Custom template filter (Django's `truncatechars` cuts mid-word) |
-| Footer "Last updated …" (newest git date of any page) | Newest `updated_at`. The importer sets it from `git log` |
+| Footer "Last updated …" (newest git date of any page) | Newest `updated_at` of public songs and collections. Deliberately not from git: `updated_at` is `auto_now`, so it records when a song last changed in Django. The parity check skips the footer. |
 | Menu `active` class | Context processor that checks the URL path |
 | Pagefind search box | Pagefind index built from rendered public pages (Phase 3) |
 | `lint_songs.py` | Kept for the markdown. Its rules also run as Django validation during import |
@@ -106,7 +106,7 @@ CollectionItem   collection, song, version (optional), order
 - Parses the front matter and the lyrics with `song_format.parse_lyrics`. It stops with `file:line` messages if a file breaks the rules.
 - Creates and updates songs by slug, and deletes songs whose file is gone. It only touches songs with a `source_path`, so songs made on the website are safe.
 - Maps `draft: true` to private, and `tags` to collection items.
-- Sets `created` from `date` and `updated_at` from `git log -1 --format=%aI -- <file>` (the date Hugo uses for Lastmod).
+- Sets `created` from `date`. Saves a song or collection only when its markdown changed, so `updated_at` (`auto_now`) records the last real change, and re-importing unchanged files leaves the dates alone.
 - Imported songs are read-only in the admin, because the next sync would overwrite any changes.
 
 ## Phase 2: Views, templates and static files (done)
@@ -133,7 +133,7 @@ CollectionItem   collection, song, version (optional), order
 - Run `scripts/parity_check.py` again just before the switch.
 - Deploy script (replaces `deploy.sh`): done, `deploy_django.sh`.
   1. Lint and run the tests locally.
-  2. Copy the files git knows about to a staging folder, add `build/content-dates.json` (each content file's last-commit date, since the server has no git history) and `build/REVISION`, and rsync it to `APP_ROOT/app/`.
+  2. Copy the files git knows about to a staging folder, add `build/REVISION`, and rsync it to `APP_ROOT/app/`.
   3. On the server, `scripts/post_deploy.sh`: `uv sync --frozen --group prod`, back up the database, `migrate`, `import_hugo`, `build_search_index`, `collectstatic` (the index must exist before `collectstatic` copies it), `check --deploy`.
   4. Reload gunicorn (graceful), or restart it if `uv.lock` or the Python version changed.
   5. `--dev` deploys to the dev host.

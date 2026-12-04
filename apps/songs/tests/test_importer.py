@@ -1,7 +1,5 @@
 import datetime
 import io
-import os
-import subprocess
 import tempfile
 from pathlib import Path
 
@@ -11,7 +9,7 @@ from django.db import IntegrityError
 from django.test import TestCase
 
 from apps.songbooks.models import Collection
-from apps.songs.importer import ContentError, git_author_dates, import_content
+from apps.songs.importer import ContentError, import_content
 from apps.songs.models import LyricVersion, Section, Song
 
 SONG = """---
@@ -137,53 +135,50 @@ class ImporterTests(TestCase):
         self.assertTrue(Song.objects.filter(slug="pillow", visibility="public").exists())
         self.assertEqual(Song.objects.get(slug="pillow").default_version.sections.filter(is_repeat=True).count(), 3)
 
-    def test_dates_come_from_the_dates_mapping_else_front_matter(self):
+        out = io.StringIO()
+        call_command("import_hugo", stdout=out)
+        self.assertIn(f"0 created, 0 updated, {Song.objects.count()} unchanged, 0 deleted; "
+                      "collections changed: none", out.getvalue())
+
+    def test_updated_at_changes_only_when_the_markdown_does(self):
         self.write_song("pillow", tags="[learn]")
-        self.write_song("other")
-        changed = datetime.datetime(2026, 12, 1, 9, 30, tzinfo=datetime.timezone.utc)
-        import_content(self.content, "site", self.root, {
-            "content/songs/pillow.md": changed,
-            "content/tags/learn/_index.md": changed,
-        })
-        self.assertEqual(Song.objects.get(slug="pillow").updated_at, changed)
-        self.assertEqual(Song.objects.get(slug="other").updated_at.date(), datetime.date(2026, 11, 18))
-        self.assertEqual(Collection.objects.get(slug="learn").updated_at, changed)
+        self.write_song("other", tags="[learn]")
+        self.run_import()
+        long_ago = datetime.datetime(2000, 1, 1, tzinfo=datetime.timezone.utc)
+        Song.objects.update(updated_at=long_ago)
+        Collection.objects.update(updated_at=long_ago)
 
-    def test_git_author_dates_gives_each_files_last_commit(self):
-        def git(*args, date="2026-01-01T12:00:00+00:00"):
-            env = {**os.environ, "GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date}
-            subprocess.run(["git", "-C", str(self.root), "-c", "user.name=t", "-c", "user.email=t@t",
-                            *args], check=True, capture_output=True, env=env)
+        result = self.run_import()
+        self.assertEqual((result.updated, sorted(result.unchanged)), ([], ["other", "pillow"]))
+        self.assertEqual(result.collections_changed, [])
+        self.assertFalse(Song.objects.exclude(updated_at=long_ago).exists())
+        self.assertFalse(Collection.objects.exclude(updated_at=long_ago).exists())
 
-        git("init", "-q")
-        self.write_song("pillow")
-        self.write_song("my song")
-        git("add", ".")
-        git("commit", "-qm", "first", date="2026-01-01T12:00:00+00:00")
-        self.write_song("pillow", title="Changed")
-        git("commit", "-qam", "second", date="2026-02-03T04:05:06-05:00")
+        # A changed line of lyrics updates that song only.
+        self.write_song("pillow", tags="[learn]",
+                        text=SONG.format(slug="pillow", title="Pillow", draft="false", tags="[learn]")
+                        .replace("Second verse", "Second verse, changed"))
+        result = self.run_import()
+        self.assertEqual(result.updated, ["pillow"])
+        self.assertGreater(Song.objects.get(slug="pillow").updated_at, long_ago)
+        self.assertEqual(Song.objects.get(slug="other").updated_at, long_ago)
+        self.assertEqual(Collection.objects.get(slug="learn").updated_at, long_ago)
 
-        dates = git_author_dates(self.content, self.root)
-        self.assertEqual(dates["content/songs/pillow.md"].isoformat(), "2026-02-03T04:05:06-05:00")
-        self.assertEqual(dates["content/songs/my song.md"].isoformat(), "2026-01-01T12:00:00+00:00")
-        self.assertIn("content/tags/learn/_index.md", dates)
+    def test_collection_updated_at_changes_when_its_songs_do(self):
+        self.write_song("pillow", tags="[learn]")
+        self.write_song("other", tags="[learn]")
+        self.run_import()
+        long_ago = datetime.datetime(2000, 1, 1, tzinfo=datetime.timezone.utc)
+        Collection.objects.update(updated_at=long_ago)
 
-    def test_git_author_dates_without_a_repository_is_empty(self):
-        self.assertEqual(git_author_dates(self.content, self.root), {})
+        (self.content / "songs" / "other.md").unlink()
+        result = self.run_import()
 
-
-class DatesFileTests(TestCase):
-    def test_import_with_a_dates_file_matches_import_from_git(self):
-        call_command("import_hugo", stdout=io.StringIO())
-        from_git = dict(Song.objects.values_list("slug", "updated_at"))
-
-        with tempfile.TemporaryDirectory() as tmp:
-            dates_file = Path(tmp) / "dates.json"
-            call_command("content_dates", dates_file, stdout=io.StringIO())
-            Song.objects.update(updated_at=datetime.datetime(2000, 1, 1, tzinfo=datetime.timezone.utc))
-            call_command("import_hugo", "--dates-file", dates_file, stdout=io.StringIO())
-
-        self.assertEqual(dict(Song.objects.values_list("slug", "updated_at")), from_git)
+        self.assertEqual(result.collections_changed, ["learn"])
+        learn = Collection.objects.get(slug="learn")
+        self.assertGreater(learn.updated_at, long_ago)
+        self.assertEqual([i.song.slug for i in learn.items.all()], ["pillow"])
+        self.assertEqual(Collection.objects.get(slug="featured").updated_at, long_ago)
 
 
 class AdminTests(TestCase):

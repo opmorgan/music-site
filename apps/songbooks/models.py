@@ -1,7 +1,6 @@
 from django.conf import settings
 from django.db import models
 from django.urls import reverse
-from django.utils import timezone
 
 from apps.songs.models import LyricVersion, Song, Visibility
 
@@ -19,8 +18,8 @@ class Collection(models.Model):
     visibility = models.CharField(max_length=10, choices=Visibility.choices, default=Visibility.PRIVATE)
     description = models.TextField(blank=True)
     source_path = models.CharField(max_length=500, blank=True)
-    # Not auto_now: the import sets it from the file's git history.
-    updated_at = models.DateTimeField(default=timezone.now)
+    # Set on every save. The import saves a collection only when its markdown changed.
+    updated_at = models.DateTimeField(auto_now=True)
     songs = models.ManyToManyField(Song, through="CollectionItem", related_name="collections")
 
     class Meta:

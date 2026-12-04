@@ -116,8 +116,6 @@ fi
 git ls-files -z "${list[@]}" \
   | while IFS= read -r -d '' f; do if [ -e "$f" ]; then printf '%s\0' "$f"; fi; done \
   | tar --null --files-from - -cf - | tar -xf - -C "$STAGE"
-# The server has no git history, so send each song's last-commit date.
-uv run --quiet python manage.py content_dates "$STAGE/build/content-dates.json" > /dev/null
 echo "$REVISION $(date '+%Y-%m-%d %H:%M:%S %z')" > "$STAGE/build/REVISION"
 echo "$(find "$STAGE" -type f | wc -l | tr -d ' ') files"
 

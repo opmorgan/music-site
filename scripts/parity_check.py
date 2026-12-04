@@ -9,6 +9,9 @@ compares:
 - the main menu (link text, URL and active/ancestor state),
 - the <main> HTML, after normalizing whitespace and HTML entities.
 
+The footer's "Last updated" date is not compared: Hugo takes it from git,
+Django from when the songs last changed in its database.
+
 Usage:
     uv run python scripts/parity_check.py [--show N] [--skip URL ...]
 
@@ -108,18 +111,9 @@ def main(argv):
                 for ln in lines[2 : 2 + args.show]:
                     print(f"        {ln[:160]}")
 
-        # The footer date comes from git in both; compare it once.
-        hugo_footer = re.search(r"<footer>(.*?)</footer>", (out / "index.html").read_text(), re.S).group(1)
-        django_footer = re.search(r"<footer>(.*?)</footer>", client.get("/").content.decode(), re.S).group(1)
-        footer_ok = normalize_html(hugo_footer) == normalize_html(django_footer)
-        if footer_ok:
-            print("ok    footer")
-        else:
-            print(f"FAIL  footer: hugo {normalize_html(hugo_footer)} != django {normalize_html(django_footer)}")
-
     checked = len([u for u in urls if u not in skip])
-    print(f"\n{checked - failed} of {checked} pages match; footer {'matches' if footer_ok else 'differs'}")
-    return 0 if failed == 0 and footer_ok else 1
+    print(f"\n{checked - failed} of {checked} pages match")
+    return 0 if failed == 0 else 1
 
 
 if __name__ == "__main__":

@@ -7,15 +7,15 @@ The markdown is the source of truth. The import:
   and sets its items from the songs' `tags`;
 - never touches songs or collections without a source_path (made on the
   website).
+- saves a song or collection only when its markdown changed, so its
+  updated_at (auto_now) says when it last really changed.
 
 It reads and checks every file first. If any file has a problem, it raises
 ContentError with every problem and writes nothing.
 """
 
 import datetime
-import json
 import re
-import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -71,7 +71,9 @@ class ImportResult:
     created: list = field(default_factory=list)
     updated: list = field(default_factory=list)
     deleted: list = field(default_factory=list)
+    unchanged: list = field(default_factory=list)
     collections: list = field(default_factory=list)
+    collections_changed: list = field(default_factory=list)
 
 
 def read_markdown(path, problems, display):
@@ -107,37 +109,6 @@ def to_datetime(value):
     else:
         raise ValueError(f"not a date: {value!r}")
     return dt if timezone.is_aware(dt) else timezone.make_aware(dt)
-
-
-def git_author_dates(content_dir, repo_root):
-    """Map each file under content_dir (as a path relative to repo_root) to
-    the author date of the last commit that changed it.
-
-    Hugo uses the same date (enableGitInfo) for a page's Lastmod. Returns
-    an empty dict if git or the repository is missing.
-    """
-    try:
-        out = subprocess.run(
-            ["git", "-C", str(repo_root), "-c", "core.quotePath=false",
-             "log", "--format=%x00%aI", "--name-only",
-             "--", str(Path(content_dir).relative_to(repo_root))],
-            capture_output=True, text=True, check=True,
-        ).stdout
-    except (OSError, ValueError, subprocess.CalledProcessError):
-        return {}
-    dates = {}
-    # Each commit is "\0<date>\n\n<path>\n<path>...", newest first.
-    for commit in out.split("\0")[1:]:
-        date, _, paths = commit.partition("\n")
-        for path in filter(None, paths.splitlines()):
-            dates.setdefault(path, datetime.datetime.fromisoformat(date))
-    return dates
-
-
-def read_dates_file(path):
-    """Read a dates file written by the content_dates command."""
-    with open(path, encoding="utf-8") as f:
-        return {p: datetime.datetime.fromisoformat(d) for p, d in json.load(f).items()}
 
 
 def parse_collections(content_dir, problems, display_root):
@@ -204,17 +175,32 @@ def parse_songs(content_dir, tag_slugs, problems, display_root):
     return songs
 
 
-def import_content(content_dir, owner_username, repo_root, dates=None):
+def song_state(song):
+    """What the markdown decides about an imported song, for comparing."""
+    version = song.default_version
+    return (
+        song.title, song.owner_id, song.visibility, song.source_path, song.created,
+        {f: getattr(version, f) for f in VERSION_FIELDS.values()} if version else None,
+        [(s.type, s.text, s.is_repeat) for s in version.sections.all()] if version else None,
+    )
+
+
+def parsed_song_state(parsed, owner, source_path):
+    return (
+        parsed.title, owner.pk, Visibility.PRIVATE if parsed.draft else Visibility.PUBLIC,
+        source_path, parsed.date, parsed.version_fields,
+        [(s.type, "\n".join(s.lines), s.is_repeat) for s in parsed.sections],
+    )
+
+
+def import_content(content_dir, owner_username, repo_root):
     """Sync the database from content_dir. Returns an ImportResult.
 
-    dates maps repo-relative paths to last-changed datetimes (see
-    git_author_dates); it is read from git when None. A server without the
-    repository gets it from a dates file instead.
+    Only songs and collections whose markdown changed are saved, so their
+    updated_at (auto_now) says when they last really changed.
     """
     content_dir = Path(content_dir)
     repo_root = Path(repo_root)
-    if dates is None:
-        dates = git_author_dates(content_dir, repo_root)
     problems = []
     parsed_collections = parse_collections(content_dir, problems, repo_root)
     parsed_songs = parse_songs(content_dir, {c.slug for c in parsed_collections}, problems, repo_root)
@@ -233,23 +219,40 @@ def import_content(content_dir, owner_username, repo_root, dates=None):
             owner.set_unusable_password()
             owner.save()
 
+        existing = {
+            s.slug: s for s in Song.objects.exclude(source_path="")
+            .select_related("default_version").prefetch_related("default_version__sections")
+        }
+        # Taken before any song is deleted, so a collection that loses a
+        # deleted song counts as changed.
+        old_members = {
+            c.slug: [i.song.slug for i in c.items.order_by("order").select_related("song")]
+            for c in Collection.objects.filter(owner=owner).exclude(source_path="")
+        }
+
         songs_by_slug = {}
         for parsed in parsed_songs:
             source_path = str(parsed.path.relative_to(repo_root))
-            song, was_created = Song.objects.update_or_create(
-                slug=parsed.slug,
-                defaults={
-                    "title": parsed.title,
-                    "owner": owner,
-                    "visibility": Visibility.PRIVATE if parsed.draft else Visibility.PUBLIC,
-                    "source_path": source_path,
-                    "created": parsed.date,
-                    "updated_at": dates.get(source_path) or parsed.date,
-                },
-            )
-            version = song.default_version or song.versions.first()
-            if version is None:
-                version = LyricVersion(song=song)
+            song = existing.get(parsed.slug)
+            songs_by_slug[parsed.slug] = song
+            if song is not None and song_state(song) == parsed_song_state(parsed, owner, source_path):
+                result.unchanged.append(parsed.slug)
+                continue
+
+            if song is None:
+                song = Song(slug=parsed.slug)
+                result.created.append(parsed.slug)
+            else:
+                result.updated.append(parsed.slug)
+            song.title = parsed.title
+            song.owner = owner
+            song.visibility = Visibility.PRIVATE if parsed.draft else Visibility.PUBLIC
+            song.source_path = source_path
+            song.created = parsed.date
+            song.save()
+            songs_by_slug[parsed.slug] = song
+
+            version = song.default_version or song.versions.first() or LyricVersion(song=song)
             for name, value in parsed.version_fields.items():
                 setattr(version, name, value)
             version.save()
@@ -262,8 +265,6 @@ def import_content(content_dir, owner_username, repo_root, dates=None):
                 Section(version=version, order=i, type=s.type, text="\n".join(s.lines), is_repeat=s.is_repeat)
                 for i, s in enumerate(parsed.sections)
             )
-            songs_by_slug[parsed.slug] = song
-            (result.created if was_created else result.updated).append(parsed.slug)
 
         stale = Song.objects.exclude(source_path="").exclude(slug__in=slugs)
         result.deleted = sorted(stale.values_list("slug", flat=True))
@@ -272,26 +273,31 @@ def import_content(content_dir, owner_username, repo_root, dates=None):
         kept = []
         for parsed in parsed_collections:
             source_path = str(parsed.path.relative_to(repo_root))
-            collection, _ = Collection.objects.update_or_create(
-                owner=owner,
-                slug=parsed.slug,
-                defaults={
-                    "name": parsed.name,
-                    "description": parsed.description,
-                    "visibility": Visibility.PUBLIC,
-                    "source_path": source_path,
-                    "updated_at": dates.get(source_path) or timezone.now(),
-                },
-            )
+            members = [s.slug for s in sorted((s for s in parsed_songs if parsed.slug in s.tags),
+                                              key=lambda s: s.title)]
+            collection = Collection.objects.filter(owner=owner, slug=parsed.slug).first()
+            kept_fields = collection is not None and (
+                collection.name, collection.description, collection.visibility, collection.source_path,
+            ) == (parsed.name, parsed.description, Visibility.PUBLIC, source_path)
+            if kept_fields and old_members.get(parsed.slug) == members:
+                kept.append(collection.pk)
+                continue
+
+            collection = collection or Collection(owner=owner, slug=parsed.slug)
+            collection.name = parsed.name
+            collection.description = parsed.description
+            collection.visibility = Visibility.PUBLIC
+            collection.source_path = source_path
+            collection.save()
             # The markdown owns the items of an imported collection.
             collection.items.all().delete()
-            members = sorted((s for s in parsed_songs if parsed.slug in s.tags), key=lambda s: s.title)
             CollectionItem.objects.bulk_create(
-                CollectionItem(collection=collection, song=songs_by_slug[s.slug], order=i)
-                for i, s in enumerate(members)
+                CollectionItem(collection=collection, song=songs_by_slug[slug], order=i)
+                for i, slug in enumerate(members)
             )
             kept.append(collection.pk)
-            result.collections.append(parsed.slug)
+            result.collections_changed.append(parsed.slug)
         Collection.objects.exclude(source_path="").exclude(pk__in=kept).delete()
+        result.collections = [c.slug for c in parsed_collections]
 
     return result
