@@ -1,7 +1,7 @@
 ---
 title: '{{ replace .File.ContentBaseName "-" " " | title }}'
 date: {{ .Date }}
-draft: true
+draft: false
 source: ""
 as performed by: ""
 added by: ""
@@ -13,6 +13,7 @@ tags: []
 First verse line
 Second verse line
 {{ "{{< /lyric >}}" }}
+
 {{ "{{< lyric chorus >}}" }}
 Chorus line
 Chorus line

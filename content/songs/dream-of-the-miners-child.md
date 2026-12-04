@@ -38,23 +38,9 @@ Just then the scene changed, and the mouth of the mines
 Was covered with sweethearts and wives"
 {{< /lyric >}}
 
-{{< lyric chorus >}}
-"Oh, daddy, don't go to the mines today
-For dreams have so often come true
-My daddy, my daddy, please don't go away
-For I never could live without you"
-{{< /lyric >}}
-
 {{< lyric verse >}}
 "Go down to the village and tell your dear friends
 That sure as the bright stars do shine
 There’s something that's going to happen today
 Please, daddy, don't go to the mines"
-{{< /lyric >}}
-
-{{< lyric chorus >}}
-"Oh, daddy, don't go to the mines today
-For dreams have so often come true
-My daddy, my daddy, please don't go away
-For I never could live without you"
 {{< /lyric >}}
