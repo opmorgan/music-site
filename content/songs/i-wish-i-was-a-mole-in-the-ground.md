@@ -10,7 +10,7 @@ tags:
 - review
 ---
 
-[chorus]
+[refrain]
 Yes, I wish I was a mole in the ground
 If I'm a mole in the ground I would root that mountain down
 And I wish I was a mole in the ground
@@ -51,4 +51,7 @@ Yes, I wish I was a wooly bully bee
 A wooly bully bee, I'd live in her cherry tree
 Oh, I wish I was a wooly bully bee
 
-[chorus]
+[refrain]
+Yes, I wish I was a mole in the ground
+If I'm a mole in the ground I would root that mountain down
+And I wish I was a mole in the ground
