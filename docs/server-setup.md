@@ -196,8 +196,8 @@ For /admin/, on the server:
 
 ```bash
 cd /srv/lyrics/dev/app
-set -a; . ../env; set +a
-../venv/bin/python manage.py createsuperuser
+set -a; . /srv/lyrics/dev/env; set +a
+/srv/lyrics/dev/venv/bin/python manage.py createsuperuser
 ```
 
 ## Prod
