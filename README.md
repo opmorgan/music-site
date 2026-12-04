@@ -19,6 +19,18 @@ npx pagefind --site public
 npx serve public
 ```
 
+
+## Linting
+
+Run the song linter from the project root:
+```bash
+python3 scripts/lint_songs.py
+```
+
+It checks the front matter, the `lyric` shortcodes and repeated choruses in `content/songs/`. It prints one `file:line: message` per problem. It exits with 1 if it finds a problem. 
+
+Some songs use a "chorus" that is really a refrain line at the end of each verse. To exempt a song from the repeated-chorus check, add its file name (without `.md`) to `REFRAIN_ALLOWLIST` at the top of `scripts/lint_songs.py`.
+
 ## Deploy
 
 Deploy with rsync (https://gohugo.io/host-and-deploy/deploy-with-rsync/)

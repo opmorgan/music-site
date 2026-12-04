@@ -20,6 +20,16 @@ set -a
 # shellcheck disable=SC1090
 . "./$ENV_FILE"
 set +a
+
+# Lint song content. "set -e" aborts the deploy if the linter fails.
+python3 scripts/lint_songs.py
+
+# Strict build check. Abort on any Hugo warning. The output goes to a
+# temporary folder, so the real build below is not affected.
+STRICT_DIR="$(mktemp -d)"
+trap 'rm -rf "$STRICT_DIR"' EXIT
+hugo --panicOnWarning --destination "$STRICT_DIR"
+
 echo "Deploying to ${DEPLOY_USER}@${DEPLOY_HOST}:${DEPLOY_PATH}"
 
 SSH_USER="${DEPLOY_USER}"
