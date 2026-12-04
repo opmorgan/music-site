@@ -42,7 +42,7 @@ Each night while I'm sleeping oh, so lonely
 - chorus, prechorus and postchorus are written out at most once. An empty header is a repeat, and it must come after the written-out section. It renders as `div.lyrics-block.chorus.repeat` containing the word "chorus".
 - refrain is written out each time and cannot be empty. verse cannot be empty.
 - Lyrics before the first header are an error. HTML comments are ignored. Blank lines inside a section are kept.
-- The rules live in `scripts/song_format.py` (standard library only). `scripts/lint_songs.py` uses it, and the Django importer will use it too.
+- The rules live in `apps/songs/song_format.py` (standard library only). `scripts/lint_songs.py` and the Django importer both use it.
 - Hugo renders the format with `layouts/partials/parse-lyrics.html` and `lyrics.html`.
 
 ## Hugo features to reproduce
@@ -77,7 +77,7 @@ content/            # stays: it is the source of truth
 ```
 
 - Keep the Hugo files on the branch until parity is confirmed. Then remove `layouts/`, `themes/` and the Hugo build files in one commit.
-- Move `song_format.py` into `apps/songs/`, or keep it in one place that both Django and `lint_songs.py` can import. The linter must keep working without the virtual environment.
+- `song_format.py` lives in `apps/songs/`. `lint_songs.py` imports it without Django, so the linter still works without the virtual environment.
 
 ## Phase 1: Data model and import
 

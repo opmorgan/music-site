@@ -11,3 +11,8 @@ tmp
 AGENTS.md
 .claude/
 __pycache__/
+
+# Django
+.venv/
+db.sqlite3*
+/staticfiles/

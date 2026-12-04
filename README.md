@@ -20,6 +20,20 @@ npx serve public
 ```
 
 
+## Django version (in progress)
+
+The `django` branch ports the site to Django. See [docs/django-port-plan.md](docs/django-port-plan.md). It needs [uv](https://docs.astral.sh/uv/) (`brew install uv`).
+
+```bash
+uv run python manage.py migrate
+uv run python manage.py import_hugo      # sync songs and collections from content/
+uv run python manage.py createsuperuser  # for /admin/
+uv run python manage.py runserver
+uv run python manage.py test
+```
+
+`import_hugo` is safe to run again. It updates the database to match the markdown, and it deletes imported songs whose file is gone. If any file has a problem, it prints every problem and imports nothing. Imported songs are read-only in the admin: change the markdown, then import again.
+
 ## Song format
 
 Each file in `content/songs/` has YAML front matter, then the lyrics. A line with only `[type]` on it starts a section:
@@ -45,7 +59,7 @@ I'll share your love in dreams that once were true
 - Use `refrain` for a part that comes back with words that change. Write out each refrain in full. Refrains look the same as choruses.
 - HTML comments (`<!-- ... -->`) are ignored.
 
-The full rules are in `scripts/song_format.py`.
+The full rules are in `apps/songs/song_format.py`.
 
 ## Linting
 

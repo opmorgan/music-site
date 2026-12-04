@@ -2,7 +2,7 @@
 """Lint song files in content/songs/.
 
 Checks front matter (title, date, draft, tags) and the lyrics body (see
-scripts/song_format.py for the format rules). Prints one line per problem
+apps/songs/song_format.py for the format rules). Prints one line per problem
 as file:line: message, then a summary. Exits 1 if there are problems, 0
 otherwise.
 
@@ -20,11 +20,13 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from song_format import parse_lyrics
+REPO_ROOT = Path(__file__).resolve().parent.parent
+# The format rules are shared with the Django importer. Importing them does
+# not need Django or the virtual environment.
+sys.path.insert(0, str(REPO_ROOT))
+from apps.songs.song_format import parse_lyrics  # noqa: E402
 
 ALLOWED_TAGS = {"learn", "review", "featured"}
-
-REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_DIR = REPO_ROOT / "content" / "songs"
 
 SHORTCODE_RE = re.compile(r"\{\{[<%]")

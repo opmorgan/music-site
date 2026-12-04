@@ -1,0 +1,33 @@
+"""Settings for the server, behind nginx. The WSGI app uses these by default.
+
+Required environment variables (set them in the systemd unit's
+EnvironmentFile):
+    DJANGO_SECRET_KEY      a long random string
+    DJANGO_ALLOWED_HOSTS   comma-separated host names, e.g. lyrics.example.com
+Optional:
+    DJANGO_DB_PATH         path to the SQLite file (default: db.sqlite3 in the repo)
+"""
+
+import os
+
+from .base import *  # noqa: F403
+from .base import DATABASES
+
+DEBUG = False
+SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
+ALLOWED_HOSTS = [h.strip() for h in os.environ["DJANGO_ALLOWED_HOSTS"].split(",") if h.strip()]
+CSRF_TRUSTED_ORIGINS = [f"https://{h}" for h in ALLOWED_HOSTS]
+
+if "DJANGO_DB_PATH" in os.environ:
+    DATABASES["default"]["NAME"] = os.environ["DJANGO_DB_PATH"]
+
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    # Fingerprinted, compressed file names, like Hugo's `fingerprint`.
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
+}
+
+# nginx terminates TLS and sets X-Forwarded-Proto.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+SESSION_COOKIE_SECURE = True
+CSRF_COOKIE_SECURE = True
