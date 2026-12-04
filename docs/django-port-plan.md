@@ -12,7 +12,7 @@ Started 2026-12-03. This file records the plan and the decisions made so far.
 | Topic | Decision |
 |---|---|
 | Hosting | Your own server with nginx. gunicorn under systemd, with nginx as a reverse proxy. We will write a new deploy script together. |
-| Source of truth | The markdown files in `content/songs/` on `dev`. Django imports them with a sync command that is safe to run again. |
+| Source of truth | The database, edited in the admin (since 2026-12-04; see Phase 5). Until then it was the markdown in `content/songs/`, imported on every deploy. |
 | Lyrics format | The bracket format (done in commit `3558ed3`, see below). |
 | Chorus rule | Each song writes out at most one chorus, one prechorus and one postchorus. An empty header repeats it. |
 | Refrain | A separate section type, for repeated parts whose words change. Written out each time. Styled like a chorus. |
@@ -141,6 +141,17 @@ CollectionItem   collection, song, version (optional), order
 - Found while testing: in prod, `build_search_index` failed, because the manifest storage can't make static URLs before `collectstatic`. Pages for the index are now rendered with plain static storage.
 - Server setup: `scripts/server_setup.sh` (uv, Python, folders, env file). systemd, nginx, certbot and sudoers are typed by hand from [server-setup.md](server-setup.md). WhiteNoise serves static files, so nginx only proxies.
 - Deploy to the dev host first. Switch the main domain only after the parity check passes.
+
+## Phase 5: Songs move into the database (done, 2026-12-04)
+
+Dev ran on Django, and editing songs on the website was more useful than keeping them in markdown. So:
+
+- **The database is the only copy of the songs.** The importer, `content/`, the linter, the Hugo files and `parity_check.py` were removed (they are in git history, and on `dev` and `main`). A migration dropped `source_path`, so the imported songs became ordinary songs. The CSS and favicon moved to `static/` and `site_root/`.
+- **Editing:** the song page in the admin has one Lyrics box in the bracket format (`SongForm`, `format_lyrics`), checked by `parse_lyrics`, with errors shown by line. Collections are edited on the song page or the collection page.
+- **Search:** saving a song starts `build_search_index` in the background, since Pagefind takes about 3 seconds. The index is built next to the old one and swapped in. It is served at `/pagefind/` by a Django view, because WhiteNoise in prod only serves files that existed when gunicorn started.
+- **Backups:** nightly (cron, from `server_setup.sh`) and before each deploy, skipped when nothing changed, last 90 kept. `scripts/pull_backups.sh` copies them to your computer.
+- **Prod** starts from a copy of dev's database (see server-setup.md).
+- Known gap: a page that loaded the search index before a rebuild can't search again until it is reloaded, because the swap deletes the old index's files.
 
 ## Later features
 

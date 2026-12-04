@@ -17,10 +17,10 @@ Each copy has its own database, settings and Python environment:
   app/      the code; deploy_django.sh replaces it on every deploy
   venv/     the Python environment, made by uv
   env       settings and secrets (made once by server_setup.sh; never deployed)
-  data/     db.sqlite3, and backups/ with the last 30 copies (one per deploy)
+  data/     db.sqlite3 (the songs), and backups/ (nightly and before each deploy)
 ```
 
-How a request flows: the browser talks https to **nginx**, which handles the certificate and passes the request to **gunicorn** on a local port. gunicorn runs a few Django processes. **systemd** starts gunicorn when the server boots and restarts it if it crashes. Static files (CSS, fonts, the search index) are served by Django itself, through WhiteNoise, which adds long cache headers and compression, so nginx needs no extra setup for them.
+How a request flows: the browser talks https to **nginx**, which handles the certificate and passes the request to **gunicorn** on a local port. gunicorn runs a few Django processes. **systemd** starts gunicorn when the server boots and restarts it if it crashes. Static files (CSS, fonts) are served by Django itself, through WhiteNoise, which adds long cache headers and compression, and Django serves the search index at /pagefind/, so nginx needs no extra setup for either.
 
 Below, replace `USER` with the deploy user (`DEPLOY_USER` in `.env`). The steps are for dev. For prod, repeat them with the prod column of the table.
 
@@ -40,7 +40,7 @@ SITE_URL=https://dev.lyrics.opmorgan.com
 ./deploy_django.sh --dev --setup
 ```
 
-It copies `scripts/server_setup.sh` to the server and runs it there. It asks for your sudo password. It installs a few Debian packages, uv and Python 3.14, makes the folders, and writes `/srv/lyrics/dev/env` with a new secret key. It is safe to run again.
+It copies `scripts/server_setup.sh` to the server and runs it there. It asks for your sudo password. It installs a few Debian packages, uv and Python 3.14, makes the folders, writes `/srv/lyrics/dev/env` with a new secret key, and adds a nightly database backup to your crontab. It is safe to run again.
 
 ## 3. First deploy, without starting the site
 
@@ -48,7 +48,7 @@ It copies `scripts/server_setup.sh` to the server and runs it there. It asks for
 ./deploy_django.sh --dev --no-restart
 ```
 
-This copies the code, makes the Python environment, creates the database and imports the songs. `--no-restart` is needed because the service doesn't exist yet.
+This copies the code, makes the Python environment and creates an empty database. `--no-restart` is needed because the service doesn't exist yet. (For prod, copy dev's database first: see Prod below.)
 
 ## 4. The systemd service
 
@@ -202,7 +202,48 @@ set -a; . /srv/lyrics/dev/env; set +a
 
 ## Prod
 
-The same steps with the prod column: `.env` gets `APP_ROOT=/srv/lyrics/prod`, `APP_SERVICE=lyrics` and `SITE_URL=https://lyrics.opmorgan.com`, and the service file is `lyrics.service` on port 8001. A prod deploy needs a clean working tree and asks before it starts. Switch prod only after the parity check passes on dev.
+The same steps with the prod column: `.env` gets `APP_ROOT=/srv/lyrics/prod`, `APP_SERVICE=lyrics` and `SITE_URL=https://lyrics.opmorgan.com`, and the service file is `lyrics.service` on port 8001. A prod deploy needs a clean working tree and asks before it starts.
+
+Prod starts with a copy of dev's database, so it has the songs, collections and your admin account. Between step 2 (`./deploy_django.sh --setup`) and step 3 (`./deploy_django.sh --no-restart`), on the server:
+
+```bash
+python3 /srv/lyrics/dev/app/scripts/backup_db.py /srv/lyrics/dev/data/db.sqlite3 /tmp/lyrics-seed
+cp /tmp/lyrics-seed/db-*.sqlite3 /srv/lyrics/prod/data/db.sqlite3
+rm -r /tmp/lyrics-seed
+```
+
+`backup_db.py` makes a consistent copy even while dev is running; copying `db.sqlite3` itself could catch it halfway through a write. After this the two databases are separate: edit songs on prod, and use dev to try out code.
+
+## Backups
+
+Each database is backed up into `data/backups/` before every deploy, and every night at 3:17 by the cron job `server_setup.sh` added (`crontab -l` shows it; its output goes to `data/backups/backup.log`). A backup is skipped when nothing changed, and the last 90 are kept.
+
+Those copies are on the same server, so also pull them to your computer:
+
+```bash
+scripts/pull_backups.sh          # prod, into ~/lyrics-backups/prod
+scripts/pull_backups.sh --dev    # dev, into ~/lyrics-backups/dev
+```
+
+To set a different folder, add `BACKUP_DIR=...` to `.env` or `.env.dev`. Backups the server has deleted are kept on your computer.
+
+To pull prod's backups every day at noon, run `crontab -e` on your Mac and add (with your own path to the repository):
+
+```
+0 12 * * * /Users/YOU/proj/lyrics-site/scripts/pull_backups.sh >> /tmp/lyrics-pull.log 2>&1
+```
+
+It runs only while your Mac is awake, and it needs ssh to work without a password prompt: a key without a passphrase, or one macOS keeps in its keychain (`UseKeychain yes` in `~/.ssh/config`).
+
+To restore a backup, see Troubleshooting.
+
+## Upgrading a server set up before songs moved to the database
+
+Dev was set up when deploys imported the songs from markdown. To bring it up to date:
+
+1. `./deploy_django.sh --dev --setup`, to add the nightly backup.
+2. `./deploy_django.sh --dev`. Its migrations remove the link between each song and its markdown file; the songs themselves stay.
+3. On the server, delete the old copy of the search index that used to be a static file: `rm -r /srv/lyrics/dev/app/staticfiles/pagefind`.
 
 ## Troubleshooting
 
@@ -210,4 +251,5 @@ The same steps with the prod column: `.env` gets `APP_ROOT=/srv/lyrics/prod`, `A
 - **400 Bad Request**: the domain isn't in `DJANGO_ALLOWED_HOSTS` in `/srv/lyrics/dev/env`. After editing that file, `sudo systemctl restart lyrics-dev`.
 - **`systemctl start` hangs, then fails**: if the journal shows gunicorn running, `Type=notify` isn't working; change it to `Type=exec`.
 - **What is deployed?** `cat /srv/lyrics/dev/app/build/REVISION`.
-- **Restore a backup**: `sudo systemctl stop lyrics-dev`, copy a file from `data/backups/` over `data/db.sqlite3`, delete `db.sqlite3-wal` and `db.sqlite3-shm` if present, then `sudo systemctl start lyrics-dev`.
+- **Restore a backup**: `sudo systemctl stop lyrics-dev`, copy a file from `data/backups/` over `data/db.sqlite3`, delete `db.sqlite3-wal` and `db.sqlite3-shm` if present, then `sudo systemctl start lyrics-dev`. Then rebuild search with `./deploy_django.sh --dev`, or on the server `/srv/lyrics/dev/venv/bin/python manage.py build_search_index` (after loading the env file, as in An admin account).
+- **Search doesn't find a change**: the index rebuilds a few seconds after a save. If a build failed, `journalctl -u lyrics-dev` shows why.

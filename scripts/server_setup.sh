@@ -11,7 +11,7 @@
 # `./deploy_django.sh --setup [--dev]` copies it to the server and runs it.
 #
 # It does not touch nginx or systemd: docs/server-setup.md walks through
-# those.
+# those. It adds a nightly database backup to your crontab.
 #------------------------------------------------------------------------------
 
 set -euo pipefail
@@ -30,8 +30,9 @@ if [ "$(id -u)" = 0 ]; then
 fi
 
 step "Debian packages"
-# rsync receives deploys; sqlite3 is for poking at the database by hand.
-packages=(rsync curl sqlite3 certbot python3-certbot-nginx)
+# rsync receives deploys; cron runs the nightly backup; sqlite3 is for
+# poking at the database by hand.
+packages=(rsync curl cron sqlite3 certbot python3-certbot-nginx)
 missing=()
 for p in "${packages[@]}"; do
   dpkg-query --show --showformat='${Status}' "$p" 2>/dev/null | grep -q "install ok installed" \
@@ -81,6 +82,19 @@ DJANGO_DB_PATH=$APP_ROOT/data/db.sqlite3
 EOF
   echo "written (readable only by $ME)"
 fi
+
+step "Nightly database backup"
+# Into APP_ROOT/data/backups, at 3:17 each night. backup_db.py keeps no
+# copy when nothing changed. Pull the backups to your own computer with
+# scripts/pull_backups.sh.
+backup_job="17 3 * * * python3 $APP_ROOT/app/scripts/backup_db.py $APP_ROOT/data/db.sqlite3 $APP_ROOT/data/backups >> $APP_ROOT/data/backups/backup.log 2>&1"
+if crontab -l 2>/dev/null | grep -qF "$APP_ROOT/data/backups"; then
+  echo "already in your crontab"
+else
+  { crontab -l 2>/dev/null || true; echo "$backup_job"; } | crontab -
+  echo "added to your crontab:"
+fi
+crontab -l | grep -F "$APP_ROOT/data/backups"
 
 step "Done"
 cat <<EOF

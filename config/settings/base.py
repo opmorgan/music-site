@@ -75,19 +75,13 @@ USE_TZ = True
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-# Static files. While the Hugo site still exists, Django serves the CSS,
-# fonts and favicon straight from the Hugo folders, so each file has one
-# copy. Move them into static/ when the Hugo files are removed.
+# Static files: CSS and fonts. (The search index is not one: it changes
+# whenever a song does. See PAGEFIND_DIR.)
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
-STATICFILES_DIRS = [
-    ("css", BASE_DIR / "themes" / "music" / "assets" / "css"),  # main.css
-    ("css", BASE_DIR / "assets" / "css"),  # lyrics.css
-    ("fonts", BASE_DIR / "static" / "fonts"),
-    ("pagefind", BASE_DIR / "build" / "pagefind"),
-]
+STATICFILES_DIRS = [BASE_DIR / "static"]
 # Files served from the site root, such as /favicon.ico.
-WHITENOISE_ROOT = BASE_DIR / "themes" / "music" / "static"
+WHITENOISE_ROOT = BASE_DIR / "site_root"
 
 SITE_TITLE = "Lyrics"
 
@@ -98,11 +92,10 @@ MAIN_MENU = [
     ("Review", "collection_detail", ["review"]),
 ]
 
-# Search index, written by `manage.py build_search_index` (not in git).
+# Search index (not in git), served at /pagefind/. Rebuilt after every
+# change to a song, and by `manage.py build_search_index`.
 PAGEFIND_DIR = BASE_DIR / "build" / "pagefind"
 
-# Markdown source of truth, read by `manage.py import_hugo`.
-CONTENT_DIR = BASE_DIR / "content"
-# User that owns imported songs and collections. The import creates it if
-# it does not exist.
-IMPORT_OWNER_USERNAME = "site"
+# User that owns the site's own collections (featured, learn, review),
+# which the home page and menu show.
+SITE_OWNER_USERNAME = "site"

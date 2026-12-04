@@ -125,3 +125,14 @@ def parse_lyrics(text, first_line=1):
 def preview_text(sections):
     """The lyrics as one line of text, for song previews. Skips repeats."""
     return " ".join(line for s in sections if not s.is_repeat for line in s.lines if line)
+
+
+def format_lyrics(sections):
+    """The bracket-format text for sections; parse_lyrics reads it back.
+
+    Takes parsed sections or Section models (anything with type, lines and
+    is_repeat).
+    """
+    return "\n\n".join(
+        "\n".join([f"[{s.type}]", *([] if s.is_repeat else s.lines)]) for s in sections
+    ) + ("\n" if sections else "")

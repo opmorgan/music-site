@@ -1,7 +1,0 @@
-{{ define "main" }}
-  <h1 class="list-header">{{ .Title }}</h1>
-  {{ .Content }}
-  {{ range .RegularPages.ByTitle }}
-    {{ partial "song-preview.html" . }}
-  {{ end }}
-{{ end }}

@@ -8,14 +8,14 @@ from apps.songs.models import LyricVersion, Song, Visibility
 class CollectionQuerySet(models.QuerySet):
     def site(self):
         """The site's public collections (featured, learn, review), owned by the import user."""
-        return self.filter(owner__username=settings.IMPORT_OWNER_USERNAME, visibility=Visibility.PUBLIC)
+        return self.filter(owner__username=settings.SITE_OWNER_USERNAME, visibility=Visibility.PUBLIC)
 
 
 class Collection(models.Model):
     """A list of songs that a user keeps, such as "Songs to learn".
 
-    The featured, learn and review collections are imported from
-    content/tags/<slug>/_index.md and have a source_path, like imported songs.
+    The site's own collections (featured, learn, review) belong to
+    settings.SITE_OWNER_USERNAME.
     """
 
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="collections")
@@ -23,8 +23,7 @@ class Collection(models.Model):
     slug = models.SlugField(max_length=200)
     visibility = models.CharField(max_length=10, choices=Visibility.choices, default=Visibility.PRIVATE)
     description = models.TextField(blank=True)
-    source_path = models.CharField(max_length=500, blank=True)
-    # Set on every save. The import saves a collection only when its markdown changed.
+    # Set on every save.
     updated_at = models.DateTimeField(auto_now=True)
     songs = models.ManyToManyField(Song, through="CollectionItem", related_name="collections")
 
@@ -41,10 +40,6 @@ class Collection(models.Model):
 
     def get_absolute_url(self):
         return reverse("collection_detail", args=[self.slug])
-
-    @property
-    def is_imported(self):
-        return bool(self.source_path)
 
     def public_songs(self):
         """The public songs in this collection, with their lyrics, by title."""

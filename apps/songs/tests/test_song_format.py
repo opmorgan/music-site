@@ -1,6 +1,6 @@
 from django.test import SimpleTestCase
 
-from apps.songs.song_format import parse_lyrics, preview_text
+from apps.songs.song_format import format_lyrics, parse_lyrics, preview_text
 
 PILLOW = """
 [verse]
@@ -67,3 +67,17 @@ class ParseLyricsTests(SimpleTestCase):
         self.assertTrue(preview_text(sections).startswith(
             "Send me the pillow that you dream on Don't you know"))
         self.assertEqual(preview_text(sections).count("So darling"), 1)
+
+
+class FormatLyricsTests(SimpleTestCase):
+    def test_formats_sections_and_reads_back_the_same(self):
+        sections, _ = parse_lyrics(PILLOW)
+        text = format_lyrics(sections)
+        self.assertEqual(text, PILLOW.lstrip("\n"))
+        again, errors = parse_lyrics(text)
+        self.assertEqual(errors, [])
+        self.assertEqual([(s.type, s.lines, s.is_repeat) for s in again],
+                         [(s.type, s.lines, s.is_repeat) for s in sections])
+
+    def test_no_sections_is_empty(self):
+        self.assertEqual(format_lyrics([]), "")

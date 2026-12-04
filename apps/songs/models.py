@@ -24,9 +24,8 @@ class SongQuerySet(models.QuerySet):
 class Song(models.Model):
     """A song or an instrumental tune.
 
-    The words live in one or more LyricVersions. Songs imported from
-    content/songs/ have a source_path; the import owns them and keeps them in
-    step with the markdown. Songs made on the website have no source_path.
+    The words live in one or more LyricVersions; default_version is the one
+    the site shows.
     """
 
     class Kind(models.TextChoices):
@@ -42,13 +41,8 @@ class Song(models.Model):
     default_version = models.ForeignKey(
         "LyricVersion", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
-    source_path = models.CharField(
-        max_length=500, blank=True,
-        help_text="Markdown file this song is imported from, relative to the repository. "
-                  "Empty for songs made on the website.",
-    )
     created = models.DateTimeField(default=timezone.now)
-    # Set on every save. The import saves a song only when its markdown changed.
+    # Set on every save.
     updated_at = models.DateTimeField(auto_now=True)
 
     objects = SongQuerySet.as_manager()
@@ -71,10 +65,6 @@ class Song(models.Model):
     def preview_text(self):
         return preview_text(self.sections)
 
-    @property
-    def is_imported(self):
-        return bool(self.source_path)
-
 
 class LyricVersion(models.Model):
     """One version of a song's words, with where it came from."""
@@ -91,10 +81,6 @@ class LyricVersion(models.Model):
 
     def __str__(self):
         return f"{self.song} ({self.label})" if self.label else str(self.song)
-
-    @property
-    def is_imported(self):
-        return self.song.is_imported
 
 
 SECTION_TYPE_CHOICES = [(t, t) for t in SECTION_TYPES]

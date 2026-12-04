@@ -17,8 +17,6 @@ __pycache__/
 db.sqlite3*
 /staticfiles/
 
-# Written by deploy_django.sh into its staging folder, never here.
-/build/REVISION
-
-# Built by `npx pagefind` for the Hugo preview (see README); never commit it.
-/static/pagefind/
+# The search index (manage.py build_search_index), and the deploy's
+# revision file (written into its staging folder, never here).
+/build/

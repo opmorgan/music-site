@@ -5,7 +5,7 @@ from apps.songs.search import build_index
 
 
 class Command(BaseCommand):
-    help = "Build the Pagefind search index from the public song pages. Run it after import_hugo."
+    help = "Build the Pagefind search index from the public song pages."
     # Skip the system checks: one of them warns that the index is not built yet.
     requires_system_checks = []
 

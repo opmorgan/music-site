@@ -9,7 +9,7 @@
 #   --dry-run       show what rsync would change, then stop
 #   --no-restart    deploy, but don't restart the service (first deploy)
 #   --allow-dirty   deploy uncommitted changes (always allowed for --dev)
-#   --skip-tests    skip the local tests (the song linter still runs)
+#   --skip-tests    skip the local tests
 #   --yes           don't ask before deploying to prod
 #
 # Settings come from .env or .env.dev:
@@ -21,8 +21,9 @@
 #
 # Only files git knows about are sent (plus, for a dirty deploy, new files
 # that .gitignore doesn't hide). The server then runs
-# scripts/post_deploy.sh, which migrates, imports the songs, builds the
-# search index and reloads the service.
+# scripts/post_deploy.sh, which backs up the database, migrates, builds the
+# search index and reloads the service. Songs live in the server's
+# database; deploys never change them.
 #------------------------------------------------------------------------------
 
 set -euo pipefail
@@ -39,27 +40,13 @@ for arg in "$@"; do
     --allow-dirty) ALLOW_DIRTY=1 ;;
     --skip-tests) TESTS=0 ;;
     --yes) ASK=0 ;;
-    -h|--help) sed -n '3,26p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '3,27p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown option: $arg (see --help)" >&2; exit 2 ;;
   esac
 done
 
-if [ ! -f "$ENV_FILE" ]; then
-  echo "missing $ENV_FILE" >&2
-  exit 1
-fi
-set -a
-# shellcheck disable=SC1090
-. "./$ENV_FILE"
-set +a
-for var in DEPLOY_USER DEPLOY_HOST APP_ROOT APP_SERVICE SITE_URL; do
-  if [ -z "${!var:-}" ]; then
-    echo "$ENV_FILE needs $var (see the top of $0)" >&2
-    exit 1
-  fi
-done
-DEPLOY_PORT="${DEPLOY_PORT:-22}"
-TARGET="$DEPLOY_USER@$DEPLOY_HOST"
+. scripts/load_env.sh
+load_env "$ENV_FILE" APP_ROOT APP_SERVICE SITE_URL
 DOMAIN="${SITE_URL#https://}"
 DOMAIN="${DOMAIN#http://}"
 DOMAIN="${DOMAIN%%/*}"
@@ -96,9 +83,6 @@ fi
 REVISION="$(git rev-parse --short HEAD)$( [ -n "$(git status --porcelain)" ] && echo "-dirty" || true )"
 echo "$(git branch --show-current) @ $REVISION"
 
-step "Linting songs"
-uv run --quiet python scripts/lint_songs.py
-
 if [ "$TESTS" = 1 ]; then
   step "Running tests"
   uv run --quiet python manage.py test --verbosity 0
@@ -116,6 +100,7 @@ fi
 git ls-files -z "${list[@]}" \
   | while IFS= read -r -d '' f; do if [ -e "$f" ]; then printf '%s\0' "$f"; fi; done \
   | tar --null --files-from - -cf - | tar -xf - -C "$STAGE"
+mkdir -p "$STAGE/build"
 echo "$REVISION $(date '+%Y-%m-%d %H:%M:%S %z')" > "$STAGE/build/REVISION"
 echo "$(find "$STAGE" -type f | wc -l | tr -d ' ') files"
 

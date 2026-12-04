@@ -1,24 +1,9 @@
-import io
-
-from django.contrib.auth import get_user_model
-from django.core.management import call_command
 from django.test import SimpleTestCase, TestCase
 
-from apps.songs.models import LyricVersion, Section, Song, Visibility
+from apps.songs.models import Visibility
 from apps.songs.templatetags.lyrics import truncate_at_word
 
-
-def make_song(slug, title, sections, visibility=Visibility.PUBLIC):
-    """A song with sections given as (type, text) pairs; empty text is a repeat."""
-    owner, _ = get_user_model().objects.get_or_create(username="tester")
-    song = Song.objects.create(title=title, slug=slug, owner=owner, visibility=visibility)
-    song.default_version = LyricVersion.objects.create(song=song)
-    song.save()
-    Section.objects.bulk_create(
-        Section(version=song.default_version, order=i, type=t, text=text, is_repeat=not text)
-        for i, (t, text) in enumerate(sections)
-    )
-    return song
+from .helpers import make_site_collections, make_song
 
 
 class TruncateAtWordTests(SimpleTestCase):
@@ -36,11 +21,9 @@ class TruncateAtWordTests(SimpleTestCase):
 
 
 class PageTests(TestCase):
-    """The pages match the Hugo site. scripts/parity_check.py compares every page in full."""
-
     @classmethod
     def setUpTestData(cls):
-        call_command("import_hugo", stdout=io.StringIO())
+        make_site_collections([make_song("pillow", "Send Me the Pillow")])
 
     def setUp(self):
         self.client.defaults["HTTP_HOST"] = "localhost"

@@ -11,9 +11,8 @@
 #   APP_ROOT/env         settings and secrets, read by systemd and here
 #   APP_ROOT/data/       the database and its backups
 #
-# It installs dependencies, backs up the database, migrates, imports the
-# markdown, rebuilds the search index, collects static files, and reloads
-# the gunicorn service SERVICE.
+# It installs dependencies, backs up the database, migrates, collects static
+# files, rebuilds the search index, and reloads the gunicorn service SERVICE.
 #------------------------------------------------------------------------------
 
 set -euo pipefail
@@ -27,8 +26,6 @@ fi
 APP_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 APP_ROOT="$(dirname "$APP_DIR")"
 cd "$APP_DIR"
-# rsync leaves this out, so the first deploy has to make it.
-mkdir -p build/pagefind
 
 # One deploy at a time.
 exec 9>"$APP_ROOT/deploy.lock"
@@ -63,14 +60,12 @@ python3 scripts/backup_db.py "$DJANGO_DB_PATH" "$APP_ROOT/data/backups"
 step "Migrating"
 "$PYTHON" manage.py migrate --noinput --skip-checks
 
-step "Importing songs"
-"$PYTHON" manage.py import_hugo --skip-checks
+step "Collecting static files"
+"$PYTHON" manage.py collectstatic --noinput --verbosity 0 --skip-checks
 
+# Code changes can change the song pages, so index them again.
 step "Building the search index"
 "$PYTHON" manage.py build_search_index
-
-step "Collecting static files"
-"$PYTHON" manage.py collectstatic --noinput --verbosity 0
 
 step "Checking"
 "$PYTHON" manage.py check --deploy --fail-level ERROR
