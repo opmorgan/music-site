@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+
+{% block title %}Page not found | {% endblock %}
+
+{% block main %}
+<h1 class="list-header">Page not found</h1>
+<p><a href="{% url 'song_list' %}">Browse all songs</a></p>
+{% endblock %}

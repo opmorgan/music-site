@@ -350,28 +350,28 @@ h2 { font-size: 1.2rem; }
   font-weight: 400;
   font-style: normal;
   font-display: swap;
-  src: url("/fonts/EBGaramond/static/EBGaramond-Regular.ttf") format("truetype");
+  src: url("../fonts/EBGaramond/static/EBGaramond-Regular.ttf") format("truetype");
 }
 @font-face {
   font-family: "EB Garamond";
   font-weight: 400;
   font-style: italic;
   font-display: swap;
-  src: url("/fonts/EBGaramond/static/EBGaramond-Italic.ttf") format("truetype");
+  src: url("../fonts/EBGaramond/static/EBGaramond-Italic.ttf") format("truetype");
 }
 @font-face {
   font-family: "EB Garamond";
   font-weight: 500;
   font-style: normal;
   font-display: swap;
-  src: url("/fonts/EBGaramond/static/EBGaramond-Medium.ttf") format("truetype");
+  src: url("../fonts/EBGaramond/static/EBGaramond-Medium.ttf") format("truetype");
 }
 @font-face {
   font-family: "EB Garamond";
   font-weight: 600;
   font-style: normal;
   font-display: swap;
-  src: url("/fonts/EBGaramond/static/EBGaramond-SemiBold.ttf") format("truetype");
+  src: url("../fonts/EBGaramond/static/EBGaramond-SemiBold.ttf") format("truetype");
 }
 
 /* @font-face {

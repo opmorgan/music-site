@@ -255,6 +255,7 @@ def import_content(content_dir, owner_username, repo_root):
                     "description": parsed.description,
                     "visibility": Visibility.PUBLIC,
                     "source_path": str(parsed.path.relative_to(repo_root)),
+                    "updated_at": git_author_date(parsed.path, repo_root) or timezone.now(),
                 },
             )
             # The markdown owns the items of an imported collection.

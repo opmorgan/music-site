@@ -1,0 +1,6 @@
+{% load lyrics %}<p class="song-preview">
+  <a href="{{ song.get_absolute_url }}">{{ song.title }}</a>
+  {% with text=song.preview_text %}{% if text %}
+  <span class="song-preview__line">{{ text|truncate_at_word:70 }}</span>
+  {% endif %}{% endwith %}
+</p>

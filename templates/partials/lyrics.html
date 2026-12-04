@@ -1,0 +1,17 @@
+{% comment %}
+A song's lyrics. A repeat (an empty [chorus] header) shows only the word
+"chorus", styled like a chorus.
+{% endcomment %}
+{% for section in sections %}
+{% if section.is_repeat %}
+<div class="lyrics-block {{ section.type }} repeat" data-pagefind-ignore>
+  <span class="lyric-line">{{ section.type }}</span>
+</div>
+{% else %}
+<div class="lyrics-block {{ section.type }}">
+  {% for line in section.lines %}
+  <span class="lyric-line">{{ line }}</span>
+  {% endfor %}
+</div>
+{% endif %}
+{% endfor %}

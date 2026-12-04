@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+
+{% block title %}{{ collection.name }} | {% endblock %}
+
+{% block main %}
+<h1 class="list-header">{{ collection.name }}</h1>
+{% if collection.description %}{{ collection.description|linebreaks }}{% endif %}
+{% for song in songs %}
+{% include "partials/song_preview.html" %}
+{% endfor %}
+{% endblock %}

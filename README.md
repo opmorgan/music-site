@@ -32,6 +32,8 @@ uv run python manage.py runserver
 uv run python manage.py test
 ```
 
+To check that the Django pages still match the Hugo pages, run `uv run python scripts/parity_check.py` after `import_hugo`. It needs Hugo, and it exits with 1 if any page differs.
+
 `import_hugo` is safe to run again. It updates the database to match the markdown, and it deletes imported songs whose file is gone. If any file has a problem, it prints every problem and imports nothing. Imported songs are read-only in the admin: change the markdown, then import again.
 
 ## Song format

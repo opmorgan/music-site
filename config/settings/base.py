@@ -39,6 +39,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "apps.songs.context_processors.site",
             ],
         },
     },
@@ -83,9 +84,21 @@ STATICFILES_DIRS = [
     ("css", BASE_DIR / "themes" / "music" / "assets" / "css"),  # main.css
     ("css", BASE_DIR / "assets" / "css"),  # lyrics.css
     ("fonts", BASE_DIR / "static" / "fonts"),
+    # Search index. For now this is the index built from the Hugo pages (the
+    # URLs are the same); Phase 3 builds it from the Django pages.
+    ("pagefind", BASE_DIR / "static" / "pagefind"),
 ]
 # Files served from the site root, such as /favicon.ico.
 WHITENOISE_ROOT = BASE_DIR / "themes" / "music" / "static"
+
+SITE_TITLE = "Lyrics"
+
+# Main menu: (name, URL name, URL args).
+MAIN_MENU = [
+    ("Browse", "song_list", []),
+    ("Learn", "collection_detail", ["learn"]),
+    ("Review", "collection_detail", ["review"]),
+]
 
 # Markdown source of truth, read by `manage.py import_hugo`.
 CONTENT_DIR = BASE_DIR / "content"

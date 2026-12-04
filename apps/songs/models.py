@@ -1,14 +1,24 @@
 from django.conf import settings
 from django.db import models
 from django.db.models import Q
+from django.urls import reverse
 from django.utils import timezone
 
-from .song_format import REPEATABLE_TYPES, SECTION_TYPES
+from .song_format import REPEATABLE_TYPES, SECTION_TYPES, preview_text
 
 
 class Visibility(models.TextChoices):
     PRIVATE = "private"
     PUBLIC = "public"
+
+
+class SongQuerySet(models.QuerySet):
+    def public(self):
+        return self.filter(visibility=Visibility.PUBLIC)
+
+    def with_lyrics(self):
+        """Fetch each song's default version and its sections in a few queries."""
+        return self.select_related("default_version").prefetch_related("default_version__sections")
 
 
 class Song(models.Model):
@@ -41,11 +51,25 @@ class Song(models.Model):
     # Not auto_now: the import sets it from the file's git history.
     updated_at = models.DateTimeField(default=timezone.now)
 
+    objects = SongQuerySet.as_manager()
+
     class Meta:
         ordering = ["title"]
 
     def __str__(self):
         return self.title
+
+    def get_absolute_url(self):
+        return reverse("song_detail", args=[self.slug])
+
+    @property
+    def sections(self):
+        """The default version's sections (use with_lyrics() to prefetch them)."""
+        return list(self.default_version.sections.all()) if self.default_version else []
+
+    @property
+    def preview_text(self):
+        return preview_text(self.sections)
 
     @property
     def is_imported(self):

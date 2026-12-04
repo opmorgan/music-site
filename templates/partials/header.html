@@ -1,0 +1,25 @@
+{% load static %}<div class="navbar">
+  <a class="navbar__logo" href="{% url 'home' %}">{{ site_title }}</a>
+  <div class="nav-search">
+    <script src="{% static 'pagefind/pagefind-component-ui.js' %}" type="module"></script>
+    <pagefind-searchbox
+      placeholder="Search lyrics"
+      show-sub-results="false"
+      show-keyboard-hints="false"
+      hide-shortcut>
+    </pagefind-searchbox>
+  </div>
+  <input id="menu-toggle" type="checkbox">
+  <label class="menu-button-container" for="menu-toggle" aria-label="Menu">
+    <span class="menu-button"></span>
+  </label>
+  <nav>
+    <ul>
+      {% for item in main_menu %}
+      <li>
+        <a{% if item.state == "active" %} aria-current="page" class="active"{% elif item.state == "ancestor" %} aria-current="true" class="ancestor"{% endif %} href="{{ item.url }}">{{ item.name }}</a>
+      </li>
+      {% endfor %}
+    </ul>
+  </nav>
+</div>

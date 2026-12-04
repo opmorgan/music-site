@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+
+{% block main %}
+{% for group in groups %}
+<section class="home-section">
+  <h2 class="list-header"><a href="{{ group.collection.get_absolute_url }}">{{ group.heading }}</a></h2>
+  {% for song in group.songs %}
+  {% include "partials/song_preview.html" %}
+  {% endfor %}
+</section>
+{% endfor %}
+{% endblock %}

@@ -1,22 +1,15 @@
-"""
-URL configuration for config project.
-
-The `urlpatterns` list routes URLs to views. For more information please see:
-    https://docs.djangoproject.com/en/6.1/topics/http/urls/
-Examples:
-Function views
-    1. Add an import:  from my_app import views
-    2. Add a URL to urlpatterns:  path('', views.home, name='home')
-Class-based views
-    1. Add an import:  from other_app.views import Home
-    2. Add a URL to urlpatterns:  path('', Home.as_view(), name='home')
-Including another URLconf
-    1. Import the include() function: from django.urls import include, path
-    2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
-"""
 from django.contrib import admin
 from django.urls import path
 
+from apps.songbooks import views as songbook_views
+from apps.songs import views as song_views
+
+# The public URLs match the Hugo site, so existing links keep working.
 urlpatterns = [
-    path('admin/', admin.site.urls),
+    path("", song_views.home, name="home"),
+    path("songs/", song_views.song_list, name="song_list"),
+    path("songs/<slug:slug>/", song_views.song_detail, name="song_detail"),
+    path("tags/", songbook_views.collection_list, name="collection_list"),
+    path("tags/<slug:slug>/", songbook_views.collection_detail, name="collection_detail"),
+    path("admin/", admin.site.urls),
 ]
