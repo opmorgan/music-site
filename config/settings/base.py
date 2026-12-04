@@ -84,9 +84,7 @@ STATICFILES_DIRS = [
     ("css", BASE_DIR / "themes" / "music" / "assets" / "css"),  # main.css
     ("css", BASE_DIR / "assets" / "css"),  # lyrics.css
     ("fonts", BASE_DIR / "static" / "fonts"),
-    # Search index. For now this is the index built from the Hugo pages (the
-    # URLs are the same); Phase 3 builds it from the Django pages.
-    ("pagefind", BASE_DIR / "static" / "pagefind"),
+    ("pagefind", BASE_DIR / "build" / "pagefind"),
 ]
 # Files served from the site root, such as /favicon.ico.
 WHITENOISE_ROOT = BASE_DIR / "themes" / "music" / "static"
@@ -99,6 +97,9 @@ MAIN_MENU = [
     ("Learn", "collection_detail", ["learn"]),
     ("Review", "collection_detail", ["review"]),
 ]
+
+# Search index, written by `manage.py build_search_index` (not in git).
+PAGEFIND_DIR = BASE_DIR / "build" / "pagefind"
 
 # Markdown source of truth, read by `manage.py import_hugo`.
 CONTENT_DIR = BASE_DIR / "content"

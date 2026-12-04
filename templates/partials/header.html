@@ -2,6 +2,9 @@
   <a class="navbar__logo" href="{% url 'home' %}">{{ site_title }}</a>
   <div class="nav-search">
     <script src="{% static 'pagefind/pagefind-component-ui.js' %}" type="module"></script>
+    {# The search script cannot find its own folder (it loads as a module), so tell it. #}
+    {# base-url: result links are relative to the site root, not to the index folder. #}
+    <pagefind-config bundle-path="{% get_static_prefix %}pagefind/" base-url="/"></pagefind-config>
     <pagefind-searchbox
       placeholder="Search lyrics"
       show-sub-results="false"

@@ -27,6 +27,7 @@ The `django` branch ports the site to Django. See [docs/django-port-plan.md](doc
 ```bash
 uv run python manage.py migrate
 uv run python manage.py import_hugo      # sync songs and collections from content/
+uv run python manage.py build_search_index  # search index, into build/pagefind/
 uv run python manage.py createsuperuser  # for /admin/
 uv run python manage.py runserver
 uv run python manage.py test

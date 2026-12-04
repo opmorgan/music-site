@@ -118,9 +118,13 @@ CollectionItem   collection, song, version (optional), order
 - **Parity check:** `uv run python scripts/parity_check.py` builds the Hugo site into a temp folder and compares the title, menu and `<main>` HTML of every page in Hugo's sitemap, plus the footer. All 33 pages matched.
 - **Screenshots:** headless Chrome screenshots of `/`, `/songs/`, `/songs/pillow/`, `/tags/` and `/tags/review/`, at 390 px and 1280 px wide, were pixel-identical between Hugo and Django.
 
-## Phase 3: Search
+## Phase 3: Search (done)
 
-- For parity: `manage.py build_search_index` renders each public song into a temp folder and runs `npx pagefind --site <tmp> --output-path static/pagefind`. The Pagefind search box stays the same.
+- `manage.py build_search_index` renders each public song page through Django and indexes it with the `pagefind` Python package (Pagefind 1.6.0, the same version that built the Hugo index). The package bundles the Pagefind binary, so the server needs no Node.js.
+- The index goes to `build/pagefind/`, which is not in git. Run the command after `import_hugo`. `manage.py check` warns (songs.W001) if the index has not been built.
+- The search box needs `<pagefind-config bundle-path="/static/pagefind/" base-url="/">`, because the index is not at `/pagefind/`.
+- Before indexing, whitespace around block tags is removed, as Hugo's minifier does. Pagefind then puts a period between sections in excerpts, as on the Hugo site.
+- Checked in Chrome: six searches ("peaches", "lonely", "river", "sunshine", "lord", "chorus") gave the same results as a fresh Hugo index, and the results dropdowns were pixel-identical. The "chorus" placeholders are not indexed.
 - Later, once private songs exist, a static index would leak them. Switch to a database search endpoint (SQLite FTS5 or Postgres full-text) behind the same search box style.
 
 ## Phase 4: Check parity, then deploy
@@ -129,7 +133,7 @@ CollectionItem   collection, song, version (optional), order
 - Deploy script (replaces `deploy.sh`):
   1. Run `lint_songs.py`.
   2. Push or sync the code to the server.
-  3. `uv sync`, `migrate`, `import_hugo`, `build_search_index`, `collectstatic`.
+  3. `uv sync --group prod`, `migrate`, `import_hugo`, `build_search_index`, `collectstatic` (in this order: the index must exist before `collectstatic` copies it).
   4. Restart gunicorn.
   5. Use `--dev` for the dev host.
 - Server setup: install uv, add a systemd unit for gunicorn, point nginx at gunicorn and at the static files.
