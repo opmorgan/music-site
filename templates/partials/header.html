@@ -5,8 +5,10 @@
     {# The search script cannot find its own folder (it loads as a module), so tell it. #}
     {# base-url: result links are relative to the site root, not to the index folder. #}
     <pagefind-config bundle-path="{% get_static_prefix %}pagefind/" base-url="/"></pagefind-config>
+    {# debounce: search 50 ms after the last keystroke (the default is 150 ms). #}
     <pagefind-searchbox
       placeholder="Search lyrics"
+      debounce="50"
       show-sub-results="false"
       show-keyboard-hints="false"
       hide-shortcut>

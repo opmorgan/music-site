@@ -125,6 +125,7 @@ CollectionItem   collection, song, version (optional), order
 - The search box needs `<pagefind-config bundle-path="/static/pagefind/" base-url="/">`, because the index is not at `/pagefind/`.
 - Before indexing, whitespace around block tags is removed, as Hugo's minifier does. Pagefind then puts a period between sections in excerpts, as on the Hugo site.
 - Checked in Chrome: six searches ("peaches", "lonely", "river", "sunshine", "lord", "chorus") gave the same results as a fresh Hugo index, and the results dropdowns were pixel-identical. The "chorus" placeholders are not indexed.
+- Search speed: the search box waits 50 ms after the last keystroke (Pagefind's default is 150 ms), which saves about 100 ms per search. Loading the search files earlier (Pagefind's `preload` option, or on hover) did not help: the search box already starts loading when it gets focus, which is early enough. Preloading would also add about 150 KB to every page view. Measured in Chrome, medians of 5 runs, with 100 ms of simulated network latency: first search 448 → 333 ms, later searches 281 → 194 ms.
 - Later, once private songs exist, a static index would leak them. Switch to a database search endpoint (SQLite FTS5 or Postgres full-text) behind the same search box style.
 
 ## Phase 4: Check parity, then deploy
