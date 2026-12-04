@@ -1,9 +1,24 @@
 import io
 
+from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.test import SimpleTestCase, TestCase
 
+from apps.songs.models import LyricVersion, Section, Song, Visibility
 from apps.songs.templatetags.lyrics import truncate_at_word
+
+
+def make_song(slug, title, sections, visibility=Visibility.PUBLIC):
+    """A song with sections given as (type, text) pairs; empty text is a repeat."""
+    owner, _ = get_user_model().objects.get_or_create(username="tester")
+    song = Song.objects.create(title=title, slug=slug, owner=owner, visibility=visibility)
+    song.default_version = LyricVersion.objects.create(song=song)
+    song.save()
+    Section.objects.bulk_create(
+        Section(version=song.default_version, order=i, type=t, text=text, is_repeat=not text)
+        for i, (t, text) in enumerate(sections)
+    )
+    return song
 
 
 class TruncateAtWordTests(SimpleTestCase):
@@ -37,9 +52,15 @@ class PageTests(TestCase):
         self.assertIn("<title>Lyrics</title>", page)
 
     def test_song_page(self):
-        response = self.client.get("/songs/pillow/")
-        self.assertContains(response, "<title>Send Me the Pillow That You Dream On | Lyrics</title>", html=False)
-        self.assertContains(response, '<div class="lyrics-block chorus repeat" data-pagefind-ignore>', count=3)
+        make_song("test-song", "Test Song", [
+            ("verse", "Verse one"), ("chorus", "The chorus"), ("verse", "Verse two"), ("chorus", ""),
+            ("refrain", "A refrain"),
+        ])
+        response = self.client.get("/songs/test-song/")
+        self.assertContains(response, "<title>Test Song | Lyrics</title>")
+        self.assertContains(response, '<div class="lyrics-block chorus">', count=1)
+        self.assertContains(response, '<div class="lyrics-block chorus repeat" data-pagefind-ignore>', count=1)
+        self.assertContains(response, '<div class="lyrics-block refrain">', count=1)
         # Browse is the menu ancestor of a song page.
         self.assertContains(response, 'aria-current="true" class="ancestor" href="/songs/"')
 
@@ -47,9 +68,10 @@ class PageTests(TestCase):
         response = self.client.get("/tags/learn/")
         self.assertContains(response, 'aria-current="page" class="active" href="/tags/learn/"')
 
-    def test_draft_songs_are_hidden(self):
-        self.assertEqual(self.client.get("/songs/ballad-of-lucy-gray-baird/").status_code, 404)
-        self.assertNotContains(self.client.get("/songs/"), "Lucy Gray Baird")
+    def test_private_songs_are_hidden(self):
+        make_song("secret", "Secret Song", [("verse", "Hidden")], visibility=Visibility.PRIVATE)
+        self.assertEqual(self.client.get("/songs/secret/").status_code, 404)
+        self.assertNotContains(self.client.get("/songs/"), "Secret Song")
 
     def test_unknown_pages_are_404(self):
         self.assertEqual(self.client.get("/songs/no-such-song/").status_code, 404)

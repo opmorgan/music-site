@@ -3,13 +3,14 @@ import io
 import tempfile
 from pathlib import Path
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.db import IntegrityError
 from django.test import TestCase
 
 from apps.songbooks.models import Collection
-from apps.songs.importer import ContentError, import_content
+from apps.songs.importer import ContentError, import_content, song_files
 from apps.songs.models import LyricVersion, Section, Song
 
 SONG = """---
@@ -144,8 +145,10 @@ class ImporterTests(TestCase):
 
     def test_management_command_imports_the_real_content(self):
         call_command("import_hugo", stdout=io.StringIO())
-        self.assertTrue(Song.objects.filter(slug="pillow", visibility="public").exists())
-        self.assertEqual(Song.objects.get(slug="pillow").default_version.sections.filter(is_repeat=True).count(), 3)
+        # Every song file is imported. (No song's details are checked here, so
+        # editing a song never breaks this test.)
+        files = song_files(settings.CONTENT_DIR / "songs")
+        self.assertEqual(sorted(Song.objects.values_list("slug", flat=True)), sorted(f.stem for f in files))
 
         out = io.StringIO()
         call_command("import_hugo", stdout=out)
@@ -200,7 +203,7 @@ class AdminTests(TestCase):
         web = Song.objects.create(title="Web", slug="web", owner=admin_user)
         self.client.force_login(admin_user)
 
-        imported = Song.objects.get(slug="pillow")
+        imported = Song.objects.exclude(source_path="").first()
         page = self.client.get(f"/admin/songs/song/{imported.pk}/change/")
         self.assertEqual(page.status_code, 200)
         self.assertNotContains(page, 'name="_save"')
