@@ -30,10 +30,3 @@ And that yet once before I die
 Thou wilt vouchsafe to love me
 {{< /lyric >}}
 
-{{< lyric chorus >}}
-Greensleeves was all my joy
-Greensleeves was my delight
-Greensleeves, my heart of gold
-And who but my Lady Greensleeves
-{{< /lyric >}}
-

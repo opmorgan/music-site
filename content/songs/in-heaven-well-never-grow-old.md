@@ -30,23 +30,9 @@ We will drink of the life-giving waters
 And there we shall never grow old.
 {{< /lyric >}}
 
-{{< lyric chorus >}}
-In heaven we'll never grow old
-In heaven we'll never grow old
-We will live in that city, forever
-And there we shall never grow old.
-{{< /lyric >}}
-
 {{< lyric verse >}}
 Then we read of the earth's weary pilgrims
 Who have lived here through hunger and cold
 They've at last reached their harbor in safety
-And there we shall never grow old.
-{{< /lyric >}}
-
-{{< lyric chorus >}}
-In heaven we'll never grow old
-In heaven we'll never grow old
-We will live in that city, forever
 And there we shall never grow old.
 {{< /lyric >}}

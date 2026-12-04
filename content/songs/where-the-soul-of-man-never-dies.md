@@ -31,23 +31,9 @@ And I will spend eternity
 Where the soul (of man) never dies
 {{< /lyric >}}
 
-{{< lyric chorus >}}
-Dear friends there'll be no sad farewells
-There'll be no tear dimmed eyes
-Where all is peace and joy and love
-And the soul of man never dies
-{{< /lyric >}}
-
 {{< lyric verse >}}
 The love light beams across the foam
 Where the soul (of man) never dies
 It shines and lights the way to home
 Where the soul (of man) never dies
-{{< /lyric >}}
-
-{{< lyric chorus >}}
-Dear friends there'll be no sad farewells
-There'll be no tear dimmed eyes
-Where all is peace and joy and love
-And the soul of man never dies
 {{< /lyric >}}

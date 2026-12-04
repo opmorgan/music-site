@@ -30,23 +30,9 @@ Where in soft purple hue, the highland hills we view,
 And the moon coming out in the gloaming.
 {{< /lyric >}}
 
-{{< lyric chorus >}}
-O ye'll tak' the high road, and I'll tak' the low road,
-And I'll be in Scotland afore ye,
-But me and my true love will never meet again,
-On the bonnie, bonnie banks o' Loch Lomond.
-{{< /lyric >}}
-
 {{< lyric verse >}}
 The wee birdies sing and the wildflowers spring,
 And in sunshine the waters are sleeping.
 But the broken heart it kens nae second spring again,
 Though the waeful may cease frae their grieving.
-{{< /lyric >}}
-
-{{< lyric chorus >}}
-O ye'll tak' the high road, and I'll tak' the low road,
-And I'll be in Scotland afore ye,
-But me and my true love will never meet again,
-On the bonnie, bonnie banks o' Loch Lomond.
 {{< /lyric >}}

@@ -51,9 +51,15 @@ Let your hair roll down and your bangs curl around
 Oh Capie, let your hair roll down
 {{< /lyric >}}
 
+{{< lyric verse >}}
+Oh, I wish I was a wooly bully bee
+Yes, I wish I was a wooly bully bee
+A wooly bully bee, I'd live in her cherry tree
+Oh, I wish I was a wooly bully bee
+{{< /lyric >}}
+
 {{< lyric chorus >}}
-I wish I was a mole in the ground
 Yes, I wish I was a mole in the ground
-If I'm a mole in the ground I'd root that mountain down
+If I'm a mole in the ground I would root that mountain down
 And I wish I was a mole in the ground
 {{< /lyric >}}

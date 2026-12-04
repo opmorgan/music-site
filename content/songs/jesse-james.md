@@ -37,25 +37,11 @@ There never was a man with the law in his hand
 That could take Jesse James when alive
 {{< /lyric >}}
 
-{{< lyric chorus >}}
-Well Jesse had a wife to mourn for his life
-Three children now, they were brave
-Well that dirty little coward that shot Mr. Howard
-He laid poor Jesse in his grave
-{{< /lyric >}}
-
 {{< lyric verse >}}
 It was on a Saturday night when the moon was shining bright
 They robbed the Glendale train
 And people they did say o'er many miles away
 It was those outlaws Frank and Jesse James
-{{< /lyric >}}
-
-{{< lyric chorus >}}
-Well Jesse had a wife to mourn for his life
-Three children now, they were brave
-Well that dirty little coward that shot Mr. Howard
-He laid poor Jesse in his grave
 {{< /lyric >}}
 
 {{< lyric verse >}}
