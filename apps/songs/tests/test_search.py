@@ -43,6 +43,9 @@ class BuildIndexTests(TestCase):
 
 
 class SearchBoxTests(TestCase):
-    def test_search_box_knows_where_the_index_is(self):
+    def test_search_box_uses_our_script_and_knows_where_the_index_is(self):
         page = self.client.get("/", HTTP_HOST="localhost")
-        self.assertContains(page, '<pagefind-config bundle-path="/static/pagefind/" base-url="/">')
+        self.assertContains(page, '<pagefind-searchbox data-bundle-path="/static/pagefind/" data-base-url="/">')
+        self.assertContains(page, 'src="/static/js/search.js"')
+        # Pagefind's own search box script empties the results on every keystroke.
+        self.assertNotContains(page, "pagefind-component-ui.js")

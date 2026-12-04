@@ -1,17 +1,25 @@
 {% load static %}<div class="navbar">
   <a class="navbar__logo" href="{% url 'home' %}">{{ site_title }}</a>
   <div class="nav-search">
-    <script src="{% static 'pagefind/pagefind-component-ui.js' %}" type="module"></script>
-    {# The search script cannot find its own folder (it loads as a module), so tell it. #}
-    {# base-url: result links are relative to the site root, not to the index folder. #}
-    <pagefind-config bundle-path="{% get_static_prefix %}pagefind/" base-url="/"></pagefind-config>
-    {# debounce: search 50 ms after the last keystroke (the default is 150 ms). #}
-    <pagefind-searchbox
-      placeholder="Search lyrics"
-      debounce="50"
-      show-sub-results="false"
-      show-keyboard-hints="false"
-      hide-shortcut>
+    {% comment %}
+    The search box (apps/songs/static/js/search.js). It uses the markup and
+    class names of Pagefind's search box, so Pagefind's CSS styles it, but
+    not Pagefind's script: ours never empties the results while searching.
+    {% endcomment %}
+    <script src="{% static 'js/search.js' %}" defer></script>
+    <pagefind-searchbox data-bundle-path="{% get_static_prefix %}pagefind/" data-base-url="/">
+      <div class="pf-searchbox">
+        <div class="pf-searchbox-input-wrapper">
+          <input id="pf-sb-input" class="pf-searchbox-input" type="text" role="combobox"
+                 aria-label="Search lyrics" aria-autocomplete="list" aria-controls="pf-sb-results"
+                 aria-expanded="false" autocomplete="off" autocapitalize="none" placeholder="Search lyrics">
+        </div>
+        <div class="pf-searchbox-dropdown">
+          <div id="pf-sb-results" class="pf-searchbox-results" role="listbox" aria-label="Search results"></div>
+          <div class="pf-searchbox-status" hidden></div>
+        </div>
+      </div>
+      <div aria-live="polite" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;"></div>
     </pagefind-searchbox>
   </div>
   <input id="menu-toggle" type="checkbox">

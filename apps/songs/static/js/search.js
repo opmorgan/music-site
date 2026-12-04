@@ -1,0 +1,247 @@
+// The site's search box.
+//
+// It replaces Pagefind's ready-made search box, which empties its result
+// list on every keystroke, so the list flashed while you typed. This box
+// uses Pagefind's search API and swaps in the new results only when they
+// and their excerpts have loaded, in one step. "Searching for ..." is shown
+// only when the list is empty and a search takes longer than
+// SEARCHING_DELAY_MS.
+//
+// The markup (templates/partials/header.html) and the class names are the
+// ones Pagefind's search box uses, so pagefind-component-ui.css and the
+// .nav-search rules in main.css style it the same way.
+(() => {
+  "use strict";
+
+  const DEBOUNCE_MS = 50;          // wait after the last keystroke before searching
+  const SEARCHING_DELAY_MS = 300;  // show "Searching for ..." only for slow searches
+  const MAX_RESULTS = 50;
+
+  const root = document.querySelector("pagefind-searchbox[data-bundle-path]");
+  if (!root) return;
+  const container = root.querySelector(".pf-searchbox");
+  const input = root.querySelector(".pf-searchbox-input");
+  const list = root.querySelector(".pf-searchbox-results");
+  const status = root.querySelector(".pf-searchbox-status");
+  const announcer = root.querySelector("[aria-live]");
+
+  let pagefind = null;   // promise of the loaded Pagefind module
+  let searchId = 0;      // the newest search; older ones are discarded
+  let finishedId = 0;    // the newest search whose results are shown
+  let selected = -1;     // index of the selected result, or -1
+
+  // ---- Pagefind -----------------------------------------------------------
+
+  function loadPagefind() {
+    if (!pagefind) {
+      const bundlePath = root.dataset.bundlePath;
+      pagefind = import(bundlePath + "pagefind.js").then(async (pf) => {
+        await pf.options({ bundlePath, baseUrl: root.dataset.baseUrl || "/" });
+        await pf.init();
+        return pf;
+      });
+      pagefind.catch(() => { pagefind = null; }); // try again next time
+    }
+    return pagefind;
+  }
+
+  // ---- Display ------------------------------------------------------------
+
+  function results() {
+    return list.querySelectorAll(".pf-searchbox-result");
+  }
+
+  function isOpen() {
+    return container.classList.contains("open");
+  }
+
+  function open() {
+    container.classList.add("open");
+    input.setAttribute("aria-expanded", "true");
+  }
+
+  function close() {
+    container.classList.remove("open");
+    input.setAttribute("aria-expanded", "false");
+    select(-1);
+  }
+
+  function select(index, scroll = false) {
+    const items = results();
+    selected = items.length ? Math.max(-1, Math.min(index, items.length - 1)) : -1;
+    items.forEach((item, i) => {
+      const on = i === selected;
+      item.setAttribute("aria-selected", on ? "true" : "false");
+      item.toggleAttribute("data-pf-selected", on);
+    });
+    if (selected >= 0) {
+      input.setAttribute("aria-activedescendant", items[selected].id);
+      if (scroll) items[selected].scrollIntoView({ block: "nearest" });
+    } else {
+      input.removeAttribute("aria-activedescendant");
+    }
+  }
+
+  function showStatus(text, kind) {
+    status.textContent = text;
+    status.className = `pf-searchbox-status pf-searchbox-${kind}`;
+    status.hidden = false;
+  }
+
+  function hideStatus() {
+    status.hidden = true;
+  }
+
+  function resultElement(data, index) {
+    const id = `pf-sb-result-${index}`;
+    const link = document.createElement("a");
+    link.className = "pf-searchbox-result";
+    link.id = id;
+    link.href = data.url;
+    link.setAttribute("role", "option");
+    link.setAttribute("aria-selected", "false");
+    link.setAttribute("aria-labelledby", `${id}-title`);
+    link.setAttribute("aria-describedby", `${id}-excerpt`);
+
+    const title = document.createElement("p");
+    title.className = "pf-searchbox-result-title";
+    title.id = `${id}-title`;
+    title.textContent = (data.meta && data.meta.title) || data.url;
+
+    const excerpt = document.createElement("p");
+    excerpt.className = "pf-searchbox-result-excerpt";
+    excerpt.id = `${id}-excerpt`;
+    // Pagefind's excerpt is escaped text with <mark> around the matches.
+    excerpt.innerHTML = data.excerpt;
+
+    link.append(title, excerpt);
+    return link;
+  }
+
+  // Show the results of a finished search. This is the only place the list
+  // changes while there is a query, and it changes in one step.
+  function render(id, query, items) {
+    finishedId = id;
+    list.replaceChildren(...items.map(resultElement));
+    if (items.length) {
+      hideStatus();
+      select(0);
+      announcer.textContent = `${items.length} result${items.length === 1 ? "" : "s"} for ${query}`;
+    } else {
+      select(-1);
+      showStatus(`No results for ${query}`, "empty");
+      announcer.textContent = `No results for ${query}`;
+    }
+    open();
+  }
+
+  // ---- Searching ----------------------------------------------------------
+
+  async function runSearch(id, query) {
+    if (id !== searchId) return;
+    try {
+      const pf = await loadPagefind();
+      const search = await pf.search(query);
+      if (id !== searchId) return;
+      const items = await Promise.all(search.results.slice(0, MAX_RESULTS).map((r) => r.data()));
+      if (id !== searchId) return;
+      render(id, query, items);
+    } catch (error) {
+      console.error(error);
+      if (id !== searchId) return;
+      finishedId = id;
+      list.replaceChildren();
+      select(-1);
+      showStatus("Search failed", "empty");
+      open();
+    }
+  }
+
+  function startSearch() {
+    const query = input.value.trim();
+    const id = ++searchId;
+    if (!query) {
+      list.replaceChildren();
+      hideStatus();
+      close();
+      announcer.textContent = "";
+      return;
+    }
+    // With results on screen, keep them until the new ones are ready.
+    // With an empty list, say "Searching for ..." if this search is slow.
+    setTimeout(() => {
+      if (id === searchId && finishedId !== id && !results().length) {
+        showStatus(`Searching for ${query}...`, "loading");
+        open();
+      }
+    }, SEARCHING_DELAY_MS);
+    setTimeout(() => runSearch(id, query), DEBOUNCE_MS);
+  }
+
+  // ---- Events -------------------------------------------------------------
+
+  input.addEventListener("focus", () => { loadPagefind().catch(() => {}); });
+  input.addEventListener("input", startSearch);
+
+  input.addEventListener("keydown", (event) => {
+    if (event.isComposing) return; // typing with an input method editor
+    const hasQuery = input.value.trim() !== "";
+    const count = results().length;
+    switch (event.key) {
+      case "ArrowDown":
+        event.preventDefault();
+        if (!isOpen() && hasQuery) {
+          open();
+          select(0, true);
+        } else if (isOpen() && count) {
+          select(selected + 1, true);
+        }
+        break;
+      case "ArrowUp":
+        event.preventDefault();
+        if (isOpen() && count) select(Math.max(selected - 1, 0), true);
+        break;
+      case "Enter":
+        if (isOpen() && selected >= 0) {
+          event.preventDefault();
+          const link = results()[selected];
+          close();
+          window.location.href = link.href;
+        } else if (!isOpen() && hasQuery) {
+          event.preventDefault();
+          if (count || !status.hidden) {
+            open();
+            select(0);
+          } else {
+            startSearch();
+          }
+        }
+        break;
+      case "Escape":
+        if (isOpen()) {
+          event.preventDefault();
+          close();
+        }
+        break;
+      case "Tab":
+        close();
+        break;
+    }
+  });
+
+  // Hovering a result selects it, as in Pagefind's search box.
+  list.addEventListener("mousemove", (event) => {
+    const link = event.target.closest(".pf-searchbox-result");
+    if (!link) return;
+    const index = Array.prototype.indexOf.call(results(), link);
+    if (index !== selected) select(index);
+  });
+
+  list.addEventListener("click", (event) => {
+    if (event.target.closest("a")) close();
+  });
+
+  document.addEventListener("click", (event) => {
+    if (isOpen() && !root.contains(event.target)) close();
+  });
+})();
