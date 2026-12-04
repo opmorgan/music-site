@@ -17,6 +17,13 @@ When shall I see her oh no never
 ‘Til we meet in heaven above
 {{< /lyric >}}
 
+{{< lyric chorus >}}
+Bury me beneath the willow
+Under the weeping willow tree
+So she will know where I am sleeping
+And perhaps she’ll weep for me
+{{< /lyric >}}
+
 {{< lyric verse >}}
 She told me that she dearly loved me
 How could I believe it untrue
