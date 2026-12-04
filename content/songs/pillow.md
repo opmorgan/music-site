@@ -14,7 +14,7 @@ tags:
 Send me the pillow that you dream on
 Don't you know that I still care for you?
 
-[chorus]
+[refrain]
 Send me the pillow that you dream on
 So darling, I can dream on it, too
 
@@ -22,16 +22,22 @@ So darling, I can dream on it, too
 Each night while I'm sleeping oh, so lonely
 I'll share your love in dreams that once were true
 
-[chorus]
+[refrain]
+Send me the pillow that you dream on
+So darling, I can dream on it, too
 
 [verse]
 Send me the pillow that you dream on
 Maybe time will let our dreams come true
 
-[chorus]
+[refrain]
+Send me the pillow that you dream on
+So darling, I can dream on it, too
 
 [verse]
 I've waited so long for you to write me
 But just a memory's all that's left of you
 
-[chorus]
+[refrain]
+Send me the pillow that you dream on
+So darling, I can dream on it, too
