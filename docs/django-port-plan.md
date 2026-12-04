@@ -131,13 +131,15 @@ CollectionItem   collection, song, version (optional), order
 ## Phase 4: Check parity, then deploy
 
 - Run `scripts/parity_check.py` again just before the switch.
-- Deploy script (replaces `deploy.sh`):
-  1. Run `lint_songs.py`.
-  2. Push or sync the code to the server.
-  3. `uv sync --group prod`, `migrate`, `import_hugo`, `build_search_index`, `collectstatic` (in this order: the index must exist before `collectstatic` copies it).
-  4. Restart gunicorn.
-  5. Use `--dev` for the dev host.
-- Server setup: install uv, add a systemd unit for gunicorn, point nginx at gunicorn and at the static files.
+- Deploy script (replaces `deploy.sh`): done, `deploy_django.sh`.
+  1. Lint and run the tests locally.
+  2. Copy the files git knows about to a staging folder, add `build/content-dates.json` (each content file's last-commit date, since the server has no git history) and `build/REVISION`, and rsync it to `APP_ROOT/app/`.
+  3. On the server, `scripts/post_deploy.sh`: `uv sync --frozen --group prod`, back up the database, `migrate`, `import_hugo`, `build_search_index`, `collectstatic` (the index must exist before `collectstatic` copies it), `check --deploy`.
+  4. Reload gunicorn (graceful), or restart it if `uv.lock` or the Python version changed.
+  5. `--dev` deploys to the dev host.
+- Done: the deploy was tested against a simulated server, a folder on this computer with stand-ins for ssh, sudo and systemctl. A content-only deploy takes about 5 seconds.
+- Found while testing: in prod, `build_search_index` failed, because the manifest storage can't make static URLs before `collectstatic`. Pages for the index are now rendered with plain static storage.
+- Server setup: `scripts/server_setup.sh` (uv, Python, folders, env file). systemd, nginx, certbot and sudoers are typed by hand from [server-setup.md](server-setup.md). WhiteNoise serves static files, so nginx only proxies.
 - Deploy to the dev host first. Switch the main domain only after the parity check passes.
 
 ## Later features

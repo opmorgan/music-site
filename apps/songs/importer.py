@@ -13,6 +13,7 @@ ContentError with every problem and writes nothing.
 """
 
 import datetime
+import json
 import re
 import subprocess
 from dataclasses import dataclass, field
@@ -108,19 +109,35 @@ def to_datetime(value):
     return dt if timezone.is_aware(dt) else timezone.make_aware(dt)
 
 
-def git_author_date(path, repo_root):
-    """The author date of the last commit that changed path, or None.
+def git_author_dates(content_dir, repo_root):
+    """Map each file under content_dir (as a path relative to repo_root) to
+    the author date of the last commit that changed it.
 
-    Hugo uses the same date (enableGitInfo) for a page's Lastmod.
+    Hugo uses the same date (enableGitInfo) for a page's Lastmod. Returns
+    an empty dict if git or the repository is missing.
     """
     try:
         out = subprocess.run(
-            ["git", "-C", str(repo_root), "log", "-1", "--format=%aI", "--", str(path)],
+            ["git", "-C", str(repo_root), "-c", "core.quotePath=false",
+             "log", "--format=%x00%aI", "--name-only",
+             "--", str(Path(content_dir).relative_to(repo_root))],
             capture_output=True, text=True, check=True,
-        ).stdout.strip()
-    except (OSError, subprocess.CalledProcessError):
-        return None
-    return datetime.datetime.fromisoformat(out) if out else None
+        ).stdout
+    except (OSError, ValueError, subprocess.CalledProcessError):
+        return {}
+    dates = {}
+    # Each commit is "\0<date>\n\n<path>\n<path>...", newest first.
+    for commit in out.split("\0")[1:]:
+        date, _, paths = commit.partition("\n")
+        for path in filter(None, paths.splitlines()):
+            dates.setdefault(path, datetime.datetime.fromisoformat(date))
+    return dates
+
+
+def read_dates_file(path):
+    """Read a dates file written by the content_dates command."""
+    with open(path, encoding="utf-8") as f:
+        return {p: datetime.datetime.fromisoformat(d) for p, d in json.load(f).items()}
 
 
 def parse_collections(content_dir, problems, display_root):
@@ -187,10 +204,17 @@ def parse_songs(content_dir, tag_slugs, problems, display_root):
     return songs
 
 
-def import_content(content_dir, owner_username, repo_root):
-    """Sync the database from content_dir. Returns an ImportResult."""
+def import_content(content_dir, owner_username, repo_root, dates=None):
+    """Sync the database from content_dir. Returns an ImportResult.
+
+    dates maps repo-relative paths to last-changed datetimes (see
+    git_author_dates); it is read from git when None. A server without the
+    repository gets it from a dates file instead.
+    """
     content_dir = Path(content_dir)
     repo_root = Path(repo_root)
+    if dates is None:
+        dates = git_author_dates(content_dir, repo_root)
     problems = []
     parsed_collections = parse_collections(content_dir, problems, repo_root)
     parsed_songs = parse_songs(content_dir, {c.slug for c in parsed_collections}, problems, repo_root)
@@ -220,7 +244,7 @@ def import_content(content_dir, owner_username, repo_root):
                     "visibility": Visibility.PRIVATE if parsed.draft else Visibility.PUBLIC,
                     "source_path": source_path,
                     "created": parsed.date,
-                    "updated_at": git_author_date(parsed.path, repo_root) or parsed.date,
+                    "updated_at": dates.get(source_path) or parsed.date,
                 },
             )
             version = song.default_version or song.versions.first()
@@ -247,6 +271,7 @@ def import_content(content_dir, owner_username, repo_root):
 
         kept = []
         for parsed in parsed_collections:
+            source_path = str(parsed.path.relative_to(repo_root))
             collection, _ = Collection.objects.update_or_create(
                 owner=owner,
                 slug=parsed.slug,
@@ -254,8 +279,8 @@ def import_content(content_dir, owner_username, repo_root):
                     "name": parsed.name,
                     "description": parsed.description,
                     "visibility": Visibility.PUBLIC,
-                    "source_path": str(parsed.path.relative_to(repo_root)),
-                    "updated_at": git_author_date(parsed.path, repo_root) or timezone.now(),
+                    "source_path": source_path,
+                    "updated_at": dates.get(source_path) or timezone.now(),
                 },
             )
             # The markdown owns the items of an imported collection.

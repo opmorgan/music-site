@@ -103,6 +103,10 @@ PAGEFIND_DIR = BASE_DIR / "build" / "pagefind"
 
 # Markdown source of truth, read by `manage.py import_hugo`.
 CONTENT_DIR = BASE_DIR / "content"
+
+# Written by deploys (manage.py content_dates), since the server has no
+# git history. import_hugo uses git when it is missing.
+CONTENT_DATES_FILE = BASE_DIR / "build" / "content-dates.json"
 # User that owns imported songs and collections. The import creates it if
 # it does not exist.
 IMPORT_OWNER_USERNAME = "site"

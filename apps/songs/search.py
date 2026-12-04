@@ -13,7 +13,8 @@ import re
 import shutil
 from pathlib import Path
 
-from django.test import RequestFactory
+from django.conf import settings
+from django.test import RequestFactory, override_settings
 from django.urls import resolve
 from pagefind.index import IndexConfig, PagefindIndex
 
@@ -43,11 +44,19 @@ def collapse_block_whitespace(html):
     return re.sub(r"\s+", " ", BLOCK_TAG_SPACE_RE.sub(r"\1", html))
 
 
+# Pages are rendered with plain static file URLs. The server's manifest
+# storage can't make URLs until collectstatic has run, and collectstatic
+# runs after this, since it copies the index. The index ignores the URLs.
+PLAIN_STATIC_STORAGE = {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"}
+
+
 def pages_to_index():
     """(url, html) for every page that goes in the index."""
-    for song in Song.objects.public().order_by("slug"):
-        url = song.get_absolute_url()
-        yield url, collapse_block_whitespace(render_page(url))
+    with override_settings(STORAGES={**settings.STORAGES, "staticfiles": PLAIN_STATIC_STORAGE}):
+        return [
+            (song.get_absolute_url(), collapse_block_whitespace(render_page(song.get_absolute_url())))
+            for song in Song.objects.public().order_by("slug")
+        ]
 
 
 def clear_directory(path):
@@ -74,7 +83,7 @@ async def _write_index(pages, output_dir):
 def build_index(output_dir):
     """Write a fresh index to output_dir. Returns the number of pages indexed."""
     output_dir = Path(output_dir)
-    pages = list(pages_to_index())
+    pages = pages_to_index()
     output_dir.mkdir(parents=True, exist_ok=True)
     clear_directory(output_dir)
     asyncio.run(_write_index(pages, output_dir))

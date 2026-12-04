@@ -3,6 +3,7 @@ import json
 import tempfile
 from pathlib import Path
 
+from django.conf import settings
 from django.core.management import call_command
 from django.test import SimpleTestCase, TestCase
 
@@ -40,6 +41,12 @@ class BuildIndexTests(TestCase):
             self.assertFalse((out / "old-file.txt").exists())
         # Nothing is written outside the output folder.
         self.assertFalse(Path("pagefind").exists())
+
+    def test_builds_before_collectstatic_with_the_servers_manifest_storage(self):
+        manifest = {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"}
+        with tempfile.TemporaryDirectory() as out, tempfile.TemporaryDirectory() as static_root, \
+                self.settings(STORAGES={**settings.STORAGES, "staticfiles": manifest}, STATIC_ROOT=static_root):
+            self.assertEqual(build_index(out), Song.objects.public().count())
 
 
 class SearchBoxTests(TestCase):

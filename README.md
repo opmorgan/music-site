@@ -37,6 +37,16 @@ To check that the Django pages still match the Hugo pages, run `uv run python sc
 
 `import_hugo` is safe to run again. It updates the database to match the markdown, and it deletes imported songs whose file is gone. If any file has a problem, it prints every problem and imports nothing. Imported songs are read-only in the admin: change the markdown, then import again.
 
+### Deploying the Django version
+
+```bash
+./deploy_django.sh --dev   # dev.lyrics.opmorgan.com, settings from .env.dev
+./deploy_django.sh         # lyrics.opmorgan.com, settings from .env; needs a clean tree
+./deploy_django.sh --help  # all options
+```
+
+It lints, runs the tests, rsyncs the files git knows about to the server, then runs `scripts/post_deploy.sh` there (backup, migrate, import, search index, static files, reload). Setting up a server, including nginx and systemd, is in [docs/server-setup.md](docs/server-setup.md).
+
 ## Song format
 
 Each file in `content/songs/` has YAML front matter, then the lyrics. A line with only `[type]` on it starts a section:
