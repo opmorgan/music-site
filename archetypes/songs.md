@@ -9,12 +9,10 @@ notes: ""
 tags: []
 ---
 
-{{ "{{< lyric verse >}}" }}
+[verse]
 First verse line
 Second verse line
-{{ "{{< /lyric >}}" }}
 
-{{ "{{< lyric chorus >}}" }}
+[chorus]
 Chorus line
 Chorus line
-{{ "{{< /lyric >}}" }}

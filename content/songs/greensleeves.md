@@ -9,24 +9,20 @@ notes: ""
 tags:
 ---
 
-{{< lyric verse >}}
+[verse]
 Alas, my love, you do me wrong
 To cast me off discourteously
 For I have loved you well so long
 Delighting in your company
-{{< /lyric >}}
 
-{{< lyric chorus >}}
+[chorus]
 Greensleeves was all my joy
 Greensleeves was my delight
 Greensleeves, my heart of gold
 And who but my Lady Greensleeves
-{{< /lyric >}}
 
-{{< lyric verse >}}
+[verse]
 And I will pray to God on high
 That thou my constancy may see
 And that yet once before I die
 Thou wilt vouchsafe to love me
-{{< /lyric >}}
-

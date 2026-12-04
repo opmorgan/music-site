@@ -10,3 +10,4 @@ tmp
 /resources
 AGENTS.md
 .claude/
+__pycache__/

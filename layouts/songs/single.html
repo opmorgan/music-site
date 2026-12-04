@@ -1,6 +1,6 @@
 {{ define "main" }}
 <div data-pagefind-body>
   <h1 class="song-title">{{ .Title }}</h1>
-  {{ .Content }}
+  {{ partial "lyrics.html" . }}
 </div>
 {{ end }}

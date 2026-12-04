@@ -9,30 +9,22 @@ notes: ""
 tags:
 ---
 
-{{< lyric verse >}}
+[verse]
 These fleeting charms of earth
 Farewell, your springs of joy are dry
 My soul now seeks another home
 A brighter world on high
-{{< /lyric >}}
 
-{{< lyric chorus >}}
+[chorus]
 I'm a long time travelling here below
 I'm a long time travelling away from home
 I'm a long time travelling here below
 To lay this body down
-{{< /lyric >}}
 
-{{< lyric verse >}}
+[verse]
 Farewell kind friends whose tender care
 Has long engaged my love
 Your fond embrace I now exchange
 For better friends above
-{{< /lyric >}}
 
-{{< lyric chorus >}}
-I'm a long time travelling here below
-I'm a long time travelling away from home
-I'm a long time travelling here below
-To lay this body down
-{{< /lyric >}}
+[chorus]

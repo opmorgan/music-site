@@ -10,30 +10,26 @@ tags:
 - review
 ---
 
-{{< lyric verse >}}
+[verse]
 My heart is sad I am lonely
 For the only one I love
 When shall I see her oh no never
 ‘Til we meet in heaven above
-{{< /lyric >}}
 
-{{< lyric chorus >}}
+[chorus]
 Bury me beneath the willow
 Under the weeping willow tree
 So she will know where I am sleeping
 And perhaps she’ll weep for me
-{{< /lyric >}}
 
-{{< lyric verse >}}
+[verse]
 She told me that she dearly loved me
 How could I believe it untrue
 Until the angels softly whispered
 She could never love you
-{{< /lyric >}}
 
-{{< lyric verse >}}
+[verse]
 Tomorrow was to be our wedding
 God oh God where can she be
 She’s out a courting with another
 And no longer cares for me
-{{< /lyric >}}

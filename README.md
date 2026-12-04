@@ -20,6 +20,33 @@ npx serve public
 ```
 
 
+## Song format
+
+Each file in `content/songs/` has YAML front matter, then the lyrics. A line with only `[type]` on it starts a section:
+
+```
+[verse]
+Send me the pillow that you dream on
+Don't you know that I still care for you?
+
+[chorus]
+Send me the pillow that you dream on
+So darling, I can dream on it, too
+
+[verse]
+Each night while I'm sleeping oh, so lonely
+I'll share your love in dreams that once were true
+
+[chorus]
+```
+
+- The section types are `verse`, `chorus`, `prechorus`, `postchorus` and `refrain`.
+- Write out a `chorus`, `prechorus` or `postchorus` only once. To repeat it, write its header with no lines under it. The page shows the word "chorus" in its place.
+- Use `refrain` for a part that comes back with words that change. Write out each refrain in full. Refrains look the same as choruses.
+- HTML comments (`<!-- ... -->`) are ignored.
+
+The full rules are in `scripts/song_format.py`.
+
 ## Linting
 
 Run the song linter from the project root:
@@ -27,9 +54,7 @@ Run the song linter from the project root:
 python3 scripts/lint_songs.py
 ```
 
-It checks the front matter, the `lyric` shortcodes and repeated choruses in `content/songs/`. It prints one `file:line: message` per problem. It exits with 1 if it finds a problem. 
-
-Some songs use a "chorus" that is really a refrain line at the end of each verse. To exempt a song from the repeated-chorus check, add its file name (without `.md`) to `REFRAIN_ALLOWLIST` at the top of `scripts/lint_songs.py`.
+It checks the front matter and the lyrics format of the files in `content/songs/`. It prints one `file:line: message` per problem. It exits with 1 if it finds a problem.
 
 ## Deploy
 

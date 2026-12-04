@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Lint song files in content/songs/.
 
-Checks front matter (title, date, draft, tags), lyric shortcode structure,
-and duplicate choruses. Prints one line per problem as file:line: message,
-then a summary. Exits 1 if there are problems, 0 otherwise.
+Checks front matter (title, date, draft, tags) and the lyrics body (see
+scripts/song_format.py for the format rules). Prints one line per problem
+as file:line: message, then a summary. Exits 1 if there are problems, 0
+otherwise.
 
 Usage:
     python3 scripts/lint_songs.py [PATH ...]
@@ -19,30 +20,14 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-# Songs whose "chorus" is a repeated refrain line at the end of each verse.
-# These are exempt from the duplicate-chorus rule. Use the file name without
-# the .md extension.
-REFRAIN_ALLOWLIST = {
-    "pillow",
-    "sittin-on-top-of-the-world",
-    "waterbound",
-    "nearer-my-god-to-thee",
-    "i-wish-i-was-a-mole-in-the-ground",
-    "long-time-traveller"
-}
+from song_format import parse_lyrics
 
 ALLOWED_TAGS = {"learn", "review", "featured"}
-ALLOWED_TYPES = {"verse", "chorus", "prechorus", "postchorus"}
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_DIR = REPO_ROOT / "content" / "songs"
 
-# Any Hugo shortcode tag: {{< name args >}}, {{</ name >}}, {{% ... %}}.
-# Hugo comment syntax {{</* ... */>}} is not matched, because Hugo does not
-# render it as a shortcode.
-SHORTCODE_RE = re.compile(
-    r"\{\{(?P<delim>[<%])\s*(?P<close>/)?\s*(?P<name>[\w-]+)(?P<args>[^{}]*?)\s*[>%]\}\}"
-)
+SHORTCODE_RE = re.compile(r"\{\{[<%]")
 KEY_RE = re.compile(r"^(?P<key>[A-Za-z_][\w \-]*?)\s*:(?:\s+(?P<value>.*?))?\s*$")
 LIST_ITEM_RE = re.compile(r"^(?P<indent>\s*)-(?:\s+(?P<value>.*?))?\s*$")
 
@@ -237,68 +222,16 @@ def check_front_matter(path, data, end_line, problems):
                     problems.add(path, tags["line"], f"tag {tag!r} is not allowed (allowed: {allowed})")
 
 
-def normalize(text):
-    return " ".join(text.split())
-
-
-def check_body(path, slug, body, body_start_line, problems):
-    def line_at(offset):
-        return body_start_line + body.count("\n", 0, offset)
-
-    stack = []  # open lyric blocks: (type, line, end offset of opening tag)
-    blocks = []  # closed lyric blocks: (type, line, inner text)
-
-    for m in SHORTCODE_RE.finditer(body):
-        if m.group("name") != "lyric":
-            continue
-        line = line_at(m.start())
-        if m.group("close"):
-            if m.group("args").strip():
-                problems.add(path, line, "closing {{< /lyric >}} takes no arguments")
-            if not stack:
-                problems.add(path, line, "{{< /lyric >}} without a matching opening tag")
-                continue
-            btype, bline, bstart = stack.pop()
-            blocks.append((btype, bline, body[bstart : m.start()]))
-            continue
-
-        args = m.group("args").split()
-        btype = args[0].strip("\"'") if args else ""
-        if not btype:
-            problems.add(path, line, "lyric block has no TYPE (expected one of: "
-                         + ", ".join(sorted(ALLOWED_TYPES)) + ")")
-        elif btype not in ALLOWED_TYPES:
-            problems.add(path, line, f"unknown lyric TYPE {btype!r} (expected one of: "
-                         + ", ".join(sorted(ALLOWED_TYPES)) + ")")
-        if len(args) > 1:
-            problems.add(path, line, f"lyric block takes one argument, got {len(args)}")
-        if stack:
-            problems.add(path, line, f"lyric block nested inside the block opened at line {stack[-1][1]}")
-        stack.append((btype, line, m.end()))
-
-    for btype, bline, _ in stack:
-        problems.add(path, bline, "lyric block is never closed with {{< /lyric >}}")
-
-    for btype, bline, inner in blocks:
-        # Strip any nested shortcode tags before testing for emptiness.
-        if not SHORTCODE_RE.sub("", inner).strip():
-            problems.add(path, bline, "lyric block is empty")
-
-    # Duplicate-chorus rule. Repeat notes such as "(x3)" are left alone.
-    if slug in REFRAIN_ALLOWLIST:
-        return
-    seen = {}
-    for btype, bline, inner in sorted(blocks, key=lambda b: b[1]):
-        if btype != "chorus":
-            continue
-        key = normalize(inner)
-        if not key:
-            continue
-        if key in seen:
-            problems.add(path, bline, f"chorus repeats the chorus at line {seen[key]}; "
-                         "write each chorus once (or add the song to REFRAIN_ALLOWLIST)")
-        else:
-            seen[key] = bline
+def check_body(path, body, body_start_line, problems):
+    found = []
+    for offset, line in enumerate(body.split("\n")):
+        if SHORTCODE_RE.search(line):
+            found.append((body_start_line + offset,
+                          "Hugo shortcodes are not used in song files; use [section] headers"))
+    _, errors = parse_lyrics(body, first_line=body_start_line)
+    found.extend((error.line, error.message) for error in errors)
+    for line, message in sorted(found, key=lambda f: f[0]):
+        problems.add(path, line, message)
 
 
 def lint_file(file_path, display, problems):
@@ -330,7 +263,7 @@ def lint_file(file_path, display, problems):
         check_front_matter(display, data, end + 1, problems)
 
     body = "\n".join(lines[end + 1 :])
-    check_body(display, file_path.stem, body, end + 2, problems)
+    check_body(display, body, end + 2, problems)
 
 
 def collect_files(args):

@@ -9,30 +9,26 @@ notes: ""
 tags:
 ---
 
-{{< lyric verse >}}
+[verse]
 What Child is this who, laid to rest
 On Mary's lap, is sleeping?
 Whom angels greet with anthems sweet
 While the good shepherds watch are keeping?
-{{< /lyric >}}
 
-{{< lyric verse >}}
+[verse]
 So bring Him incense, gold and myrrh
 Come peasant, king to own Him
 The King of kings salvation brings
 Let loving hearts enthrone Him
-{{< /lyric >}}
 
-{{< lyric chorus >}}
+[refrain]
 This, this is Christ the King
 Whom shepherds guard and angels sing
 Haste, haste, to bring Him laud
 The Babe, the Son of Mary
-{{< /lyric >}}
 
-{{< lyric chorus >}}
+[refrain]
 Raise, oh raise, the song on high
 His mother sings her lullaby
 Joy, oh joy, for Christ is born
 The Babe, the Son of Mary
-{{< /lyric >}}

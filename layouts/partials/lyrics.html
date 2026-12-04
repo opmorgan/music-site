@@ -1,0 +1,19 @@
+{{- /*
+Renders a song's lyrics. A repeated chorus (an empty [chorus] header) shows
+only the word "chorus", styled like a chorus.
+
+@context {page} . The song page.
+*/ -}}
+{{- range partial "parse-lyrics.html" .RawContent }}
+  {{- if .repeat }}
+<div class="lyrics-block {{ .type }} repeat" data-pagefind-ignore>
+  <span class="lyric-line">{{ .type }}</span>
+</div>
+  {{- else }}
+<div class="lyrics-block {{ .type }}">
+  {{- range .lines }}
+  <span class="lyric-line">{{ . }}</span>
+  {{- end }}
+</div>
+  {{- end }}
+{{- end }}

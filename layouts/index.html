@@ -13,12 +13,7 @@
     <section class="home-section">
         <h2 class="list-header"><a href="{{ .RelPermalink }}">{{ $title }}</a></h2>
         {{ range .Pages.ByTitle }}
-          <p class="song-preview">
-            <a href="{{ .RelPermalink }}">{{ .LinkTitle }}</a>
-            {{ with .Plain | htmlUnescape | strings.TrimSpace }}
-            <span class="song-preview__line">{{ . | truncate 70 "..." }}</span>
-          {{ end }}
-          </p>
+          {{ partial "song-preview.html" . }}
         {{ end }}
       </section>
     {{ end }}

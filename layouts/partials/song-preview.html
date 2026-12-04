@@ -1,6 +1,16 @@
+{{- $words := slice }}
+{{- range partial "parse-lyrics.html" .RawContent }}
+  {{- if not .repeat }}
+    {{- range .lines }}
+      {{- with . }}
+        {{- $words = $words | append . }}
+      {{- end }}
+    {{- end }}
+  {{- end }}
+{{- end }}
 <p class="song-preview">
     <a href="{{ .RelPermalink }}">{{ .LinkTitle }}</a>
-    {{ with .Plain | htmlUnescape | strings.TrimSpace }}
+    {{ with delimit $words " " }}
     <span class="song-preview__line">{{ . | truncate 70 "..." }}</span>
   {{ end }}
 </p>

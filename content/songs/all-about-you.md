@@ -10,28 +10,24 @@ tags:
 - review
 ---
 
-{{< lyric verse >}}
+[verse]
 I told the daffodils
 I told the whippoorwills
 Just how pretty you smile
 Yes, I told them all about you
-{{< /lyric >}}
 
-{{< lyric verse >}}
+[verse]
 I told each little bird
 Every little single word
 That you say is worthwhile
 Yes, I told them all about you
-{{< /lyric >}}
 
-{{< lyric verse >}}
+[verse]
 I told the moon and every little star that shines above
 About the way you roll your pretty eyes and how you love
-{{< /lyric >}}
 
-{{< lyric verse >}}
+[verse]
 Each little honeybee
 Knows there's gonna be
 A honeymoon for two
 Yes, I told them all about you
-{{< /lyric >}}

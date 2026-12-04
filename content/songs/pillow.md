@@ -10,42 +10,28 @@ tags:
 - learn
 ---
 
-{{< lyric verse >}}
+[verse]
 Send me the pillow that you dream on
 Don't you know that I still care for you?
-{{< /lyric >}}
 
-{{< lyric chorus >}}
+[chorus]
 Send me the pillow that you dream on
 So darling, I can dream on it, too
-{{< /lyric >}}
 
-{{< lyric verse >}}
+[verse]
 Each night while I'm sleeping oh, so lonely
 I'll share your love in dreams that once were true
-{{< /lyric >}}
 
-{{< lyric chorus >}}
-Send me the pillow that you dream on
-So darling, I can dream on it, too
-{{< /lyric >}}
+[chorus]
 
-{{< lyric verse >}}
+[verse]
 Send me the pillow that you dream on
 Maybe time will let our dreams come true
-{{< /lyric >}}
 
-{{< lyric chorus >}}
-Send me the pillow that you dream on
-So darling, I can dream on it, too
-{{< /lyric >}}
+[chorus]
 
-{{< lyric verse >}}
+[verse]
 I've waited so long for you to write me
 But just a memory's all that's left of you
-{{< /lyric >}}
 
-{{< lyric chorus >}}
-Send me the pillow that you dream on
-So darling, I can dream on it, too
-{{< /lyric >}}
+[chorus]
