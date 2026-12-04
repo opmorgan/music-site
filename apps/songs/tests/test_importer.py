@@ -117,6 +117,18 @@ class ImporterTests(TestCase):
         self.assertEqual(caught.exception.problems, ["content/songs/bad.md:7: [verse] is empty"])
         self.assertFalse(Song.objects.exists())
 
+    def test_front_matter_problems_point_at_their_line(self):
+        self.write_song("bad", text='---\ntitle: "Bad"\ndate: nope\ndraft: "yes"\ntags: [nope]\n---\n\n[verse]\nx\n')
+        self.write_song("broken", text='---\ntitle: "Broken\n---\n\n[verse]\nx\n')
+        with self.assertRaises(ContentError) as caught:
+            self.run_import()
+        self.assertEqual(caught.exception.problems, [
+            "content/songs/bad.md:4: 'draft' must be true or false, not 'yes'",
+            "content/songs/bad.md:3: 'date': Invalid isoformat string: 'nope'",
+            "content/songs/bad.md:5: tag 'nope' has no content/tags/nope/_index.md",
+            "content/songs/broken.md:2: front matter is not valid YAML: found unexpected end of stream",
+        ])
+
     def test_unknown_tag_is_a_problem(self):
         self.write_song("pillow", tags="[nope]")
         with self.assertRaises(ContentError) as caught:
@@ -197,6 +209,12 @@ class AdminTests(TestCase):
 
         page = self.client.get(f"/admin/songs/song/{web.pk}/change/")
         self.assertContains(page, 'name="_save"')
+
+        collection = Collection.objects.get(slug="learn")
+        self.assertNotContains(self.client.get(f"/admin/songbooks/collection/{collection.pk}/change/"),
+                               'name="_save"')
+        for url in ("/admin/songs/song/", "/admin/songbooks/collection/"):
+            self.assertContains(self.client.get(url), "Imported")
 
 
 class SectionConstraintTests(TestCase):

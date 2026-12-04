@@ -1,14 +1,14 @@
 from django.shortcuts import get_object_or_404, render
 
-from apps.songs.views import site_collections
+from .models import Collection
 
 
 def collection_list(request):
     """/tags/: links to every public site collection, like Hugo's taxonomy page."""
-    return render(request, "songbooks/collection_list.html", {"collections": site_collections().order_by("name")})
+    return render(request, "songbooks/collection_list.html", {"collections": Collection.objects.site()})
 
 
 def collection_detail(request, slug):
-    collection = get_object_or_404(site_collections(), slug=slug)
-    songs = collection.songs.public().with_lyrics().order_by("title")
-    return render(request, "songbooks/collection_detail.html", {"collection": collection, "songs": songs})
+    collection = get_object_or_404(Collection.objects.site(), slug=slug)
+    return render(request, "songbooks/collection_detail.html",
+                  {"collection": collection, "songs": collection.public_songs()})

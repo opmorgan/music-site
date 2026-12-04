@@ -78,10 +78,10 @@ The full rules are in `apps/songs/song_format.py`.
 
 Run the song linter from the project root:
 ```bash
-python3 scripts/lint_songs.py
+uv run python scripts/lint_songs.py
 ```
 
-It checks the front matter and the lyrics format of the files in `content/songs/`. It prints one `file:line: message` per problem. It exits with 1 if it finds a problem.
+It checks the front matter and the lyrics format of the files in `content/songs/`, with the same checks `import_hugo` makes. It prints one `file:line: message` per problem. It exits with 1 if it finds a problem.
 
 ## Deploy
 

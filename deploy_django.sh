@@ -97,7 +97,7 @@ REVISION="$(git rev-parse --short HEAD)$( [ -n "$(git status --porcelain)" ] && 
 echo "$(git branch --show-current) @ $REVISION"
 
 step "Linting songs"
-python3 scripts/lint_songs.py
+uv run --quiet python scripts/lint_songs.py
 
 if [ "$TESTS" = 1 ]; then
   step "Running tests"

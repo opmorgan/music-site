@@ -92,6 +92,10 @@ class LyricVersion(models.Model):
     def __str__(self):
         return f"{self.song} ({self.label})" if self.label else str(self.song)
 
+    @property
+    def is_imported(self):
+        return self.song.is_imported
+
 
 SECTION_TYPE_CHOICES = [(t, t) for t in SECTION_TYPES]
 

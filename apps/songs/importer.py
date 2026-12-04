@@ -30,6 +30,8 @@ from .models import LyricVersion, Section, Song, Visibility
 from .song_format import parse_lyrics
 
 FRONT_MATTER_RE = re.compile(r"\A---[ \t]*\n(?P<front>.*?)\n---[ \t]*(?:\n|\Z)(?P<body>.*)\Z", re.S)
+# A top-level "key:" line in the front matter, to report problems at the right line.
+KEY_LINE_RE = re.compile(r"^(?P<key>[^\s#][^:\n]*?)\s*:", re.M)
 
 # Front matter key -> LyricVersion field.
 VERSION_FIELDS = {
@@ -76,8 +78,16 @@ class ImportResult:
     collections_changed: list = field(default_factory=list)
 
 
+@dataclass
+class Markdown:
+    front: dict
+    body: str
+    body_line: int  # file line number of the first body line
+    key_lines: dict  # front matter key -> file line number
+
+
 def read_markdown(path, problems, display):
-    """Return (front matter dict, body, first body line) or None after adding a problem."""
+    """Return a Markdown, or None after adding a problem."""
     try:
         text = path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
@@ -90,13 +100,18 @@ def read_markdown(path, problems, display):
     try:
         front = yaml.safe_load(m.group("front")) or {}
     except yaml.YAMLError as exc:
-        problems.append(f"{display}:1: front matter is not valid YAML: {exc}")
+        mark = getattr(exc, "problem_mark", None)
+        line = mark.line + 2 if mark else 1  # the front matter starts on line 2
+        problems.append(f"{display}:{line}: front matter is not valid YAML: {getattr(exc, 'problem', exc)}")
         return None
     if not isinstance(front, dict):
         problems.append(f"{display}:1: front matter must be a mapping of keys to values")
         return None
-    first_body_line = text[: m.start("body")].count("\n") + 1
-    return front, m.group("body"), first_body_line
+    key_lines = {
+        k.group("key"): text.count("\n", 0, k.start()) + 1
+        for k in KEY_LINE_RE.finditer(text, m.start("front"), m.end("front"))
+    }
+    return Markdown(front, m.group("body"), text.count("\n", 0, m.start("body")) + 1, key_lines)
 
 
 def to_datetime(value):
@@ -115,64 +130,70 @@ def parse_collections(content_dir, problems, display_root):
     collections = []
     for path in sorted((content_dir / "tags").glob("*/_index.md")):
         display = path.relative_to(display_root)
-        read = read_markdown(path, problems, display)
-        if read is None:
+        md = read_markdown(path, problems, display)
+        if md is None:
             continue
-        front, body, _ = read
-        name = front.get("title")
+        name = md.front.get("title")
         if not isinstance(name, str) or not name.strip():
-            problems.append(f"{display}:1: missing 'title'")
+            problems.append(f"{display}:{md.key_lines.get('title', 1)}: missing 'title'")
             continue
-        collections.append(ParsedCollection(path, path.parent.name, name.strip(), body.strip()))
+        collections.append(ParsedCollection(path, path.parent.name, name.strip(), md.body.strip()))
     return collections
 
 
+def parse_song(path, tag_slugs, problems, display):
+    """Read and check one song file. Returns a ParsedSong, or None after adding problems."""
+    md = read_markdown(path, problems, display)
+    if md is None:
+        return None
+    before = len(problems)
+
+    def problem(key, message):
+        problems.append(f"{display}:{md.key_lines.get(key, 1)}: {message}")
+
+    title = md.front.get("title")
+    if not isinstance(title, str) or not title.strip():
+        problem("title", "missing 'title'")
+    draft = md.front.get("draft", False)
+    if not isinstance(draft, bool):
+        problem("draft", f"'draft' must be true or false, not {draft!r}")
+    date = None
+    try:
+        date = to_datetime(md.front.get("date"))
+    except ValueError as exc:
+        problem("date", f"'date': {exc}")
+    tags = md.front.get("tags") or []
+    if not isinstance(tags, list):
+        problem("tags", f"'tags' must be a list, not {tags!r}")
+        tags = []
+    for tag in tags:
+        if tag not in tag_slugs:
+            problem("tags", f"tag {tag!r} has no content/tags/{tag}/_index.md")
+
+    sections, errors = parse_lyrics(md.body, first_line=md.body_line)
+    problems.extend(f"{display}:{e.line}: {e.message}" for e in errors)
+
+    if len(problems) > before:
+        return None
+    return ParsedSong(
+        path=path,
+        slug=path.stem,
+        title=title.strip(),
+        draft=draft,
+        date=date,
+        tags=tags,
+        version_fields={f: str(md.front.get(k) or "") for k, f in VERSION_FIELDS.items()},
+        sections=sections,
+    )
+
+
+def song_files(songs_dir):
+    return [p for p in sorted(songs_dir.glob("*.md")) if p.name != "_index.md"]
+
+
 def parse_songs(content_dir, tag_slugs, problems, display_root):
-    songs = []
-    for path in sorted((content_dir / "songs").glob("*.md")):
-        if path.name == "_index.md":
-            continue
-        display = path.relative_to(display_root)
-        read = read_markdown(path, problems, display)
-        if read is None:
-            continue
-        front, body, first_body_line = read
-        before = len(problems)
-
-        title = front.get("title")
-        if not isinstance(title, str) or not title.strip():
-            problems.append(f"{display}:1: missing 'title'")
-        draft = front.get("draft", False)
-        if not isinstance(draft, bool):
-            problems.append(f"{display}:1: 'draft' must be true or false")
-        date = None
-        try:
-            date = to_datetime(front.get("date"))
-        except ValueError as exc:
-            problems.append(f"{display}:1: 'date': {exc}")
-        tags = front.get("tags") or []
-        if not isinstance(tags, list):
-            problems.append(f"{display}:1: 'tags' must be a list")
-            tags = []
-        for tag in tags:
-            if tag not in tag_slugs:
-                problems.append(f"{display}:1: tag {tag!r} has no content/tags/{tag}/_index.md")
-
-        sections, errors = parse_lyrics(body, first_line=first_body_line)
-        problems.extend(f"{display}:{e.line}: {e.message}" for e in errors)
-
-        if len(problems) == before:
-            songs.append(ParsedSong(
-                path=path,
-                slug=path.stem,
-                title=title.strip(),
-                draft=draft,
-                date=date,
-                tags=tags,
-                version_fields={f: str(front.get(k) or "") for k, f in VERSION_FIELDS.items()},
-                sections=sections,
-            ))
-    return songs
+    songs = (parse_song(p, tag_slugs, problems, p.relative_to(display_root)) for p in song_files(content_dir / "songs"))
+    return [s for s in songs if s is not None]
 
 
 def song_state(song):

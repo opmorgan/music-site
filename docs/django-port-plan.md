@@ -42,7 +42,7 @@ Each night while I'm sleeping oh, so lonely
 - chorus, prechorus and postchorus are written out at most once. An empty header is a repeat, and it must come after the written-out section. It renders as `div.lyrics-block.chorus.repeat` containing the word "chorus".
 - refrain is written out each time and cannot be empty. verse cannot be empty.
 - Lyrics before the first header are an error. HTML comments are ignored. Blank lines inside a section are kept.
-- The rules live in `apps/songs/song_format.py` (standard library only). `scripts/lint_songs.py` and the Django importer both use it.
+- The lyrics rules live in `apps/songs/song_format.py`. The importer checks the front matter and uses it for the lyrics; `scripts/lint_songs.py` runs the importer's checks without touching the database.
 - Hugo renders the format with `layouts/partials/parse-lyrics.html` and `lyrics.html`.
 
 ## Hugo features to reproduce
@@ -55,7 +55,7 @@ Each night while I'm sleeping oh, so lonely
 | Footer "Last updated …" (newest git date of any page) | Newest `updated_at` of public songs and collections. Deliberately not from git: `updated_at` is `auto_now`, so it records when a song last changed in Django. The parity check skips the footer. |
 | Menu `active` class | Context processor that checks the URL path |
 | Pagefind search box | Pagefind index built from rendered public pages (Phase 3) |
-| `lint_songs.py` | Kept for the markdown. Its rules also run as Django validation during import |
+| `lint_songs.py` | Kept, as a thin wrapper around the importer's checks, so there is one set of rules |
 | `sitemap.xml` | `django.contrib.sitemaps` |
 | RSS (`index.xml`) | Not linked from any page, and it now shows raw `[verse]` text. Leave it out unless needed |
 
@@ -80,7 +80,7 @@ content/            # stays: it is the source of truth
 ```
 
 - Keep the Hugo files on the branch until parity is confirmed. Then remove `layouts/`, `themes/` and the Hugo build files in one commit.
-- `song_format.py` lives in `apps/songs/`. `lint_songs.py` imports it without Django, so the linter still works without the virtual environment.
+- `song_format.py` lives in `apps/songs/`. The linter used to have its own YAML reader and front matter rules so it could run without the virtual environment; it now uses the importer's, so the two can't disagree.
 
 ## Phase 1: Data model and import (done)
 

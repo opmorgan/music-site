@@ -22,7 +22,7 @@ set -a
 set +a
 
 # Lint song content. "set -e" aborts the deploy if the linter fails.
-python3 scripts/lint_songs.py
+uv run --quiet python scripts/lint_songs.py
 
 # Strict build check. Abort on any Hugo warning. The output goes to a
 # temporary folder, so the real build below is not affected.

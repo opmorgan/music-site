@@ -53,10 +53,8 @@ PLAIN_STATIC_STORAGE = {"BACKEND": "django.contrib.staticfiles.storage.StaticFil
 def pages_to_index():
     """(url, html) for every page that goes in the index."""
     with override_settings(STORAGES={**settings.STORAGES, "staticfiles": PLAIN_STATIC_STORAGE}):
-        return [
-            (song.get_absolute_url(), collapse_block_whitespace(render_page(song.get_absolute_url())))
-            for song in Song.objects.public().order_by("slug")
-        ]
+        urls = [song.get_absolute_url() for song in Song.objects.public().order_by("slug")]
+        return [(url, collapse_block_whitespace(render_page(url))) for url in urls]
 
 
 def clear_directory(path):

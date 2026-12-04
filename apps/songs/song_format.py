@@ -27,9 +27,6 @@ Rules:
   empty.
 - verse cannot be empty.
 - Text before the first header is an error. HTML comments are ignored.
-
-Standard library only, so that scripts/lint_songs.py can use it without
-Django or the virtual environment.
 """
 
 import re

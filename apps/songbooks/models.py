@@ -5,6 +5,12 @@ from django.urls import reverse
 from apps.songs.models import LyricVersion, Song, Visibility
 
 
+class CollectionQuerySet(models.QuerySet):
+    def site(self):
+        """The site's public collections (featured, learn, review), owned by the import user."""
+        return self.filter(owner__username=settings.IMPORT_OWNER_USERNAME, visibility=Visibility.PUBLIC)
+
+
 class Collection(models.Model):
     """A list of songs that a user keeps, such as "Songs to learn".
 
@@ -22,6 +28,8 @@ class Collection(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
     songs = models.ManyToManyField(Song, through="CollectionItem", related_name="collections")
 
+    objects = CollectionQuerySet.as_manager()
+
     class Meta:
         ordering = ["name"]
         constraints = [
@@ -37,6 +45,10 @@ class Collection(models.Model):
     @property
     def is_imported(self):
         return bool(self.source_path)
+
+    def public_songs(self):
+        """The public songs in this collection, with their lyrics, by title."""
+        return self.songs.public().with_lyrics()
 
 
 class CollectionItem(models.Model):
