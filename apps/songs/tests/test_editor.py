@@ -206,6 +206,15 @@ class SignUpTests(TestCase):
         page = self.client.get(response["Location"], HTTP_HOST="localhost")
         self.assertContains(page, '<li class="error">There was a problem generating your verification email')
 
+    @override_settings(EMAIL_BACKEND="apps.songs.tests.test_editor.FailingEmailBackend")
+    def test_a_failed_password_reset_email_says_so_whether_or_not_the_account_exists(self):
+        User.objects.create_user("forgetful", email="forgetful@example.com", password="a long pass phrase")
+        for email in ("forgetful@example.com", "nobody@example.com"):
+            with self.assertLogs("apps.accounts.adapter", "ERROR"):
+                response = self.client.post("/accounts/password/reset/", {"email": email},
+                                            HTTP_HOST="localhost", follow=True)
+            self.assertContains(response, '<li class="error">There was a problem generating your password reset email')
+
     def test_signing_up_with_a_taken_email_does_not_fail(self):
         User.objects.create_user("first", email="taken@example.com", password="a long pass phrase")
         response = self.client.post("/accounts/signup/", {
