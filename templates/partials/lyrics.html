@@ -1,17 +1,23 @@
 {% comment %}
-A song's lyrics. A repeat (an empty [chorus] header) shows only the word
-"chorus", styled like a chorus.
+A song's lyrics, by stanza (see apps/songs/song_format.py). Sections in one
+stanza, such as a verse and its refrain, show with no space between them.
+A repeat (an empty [chorus] header) shows only the word "chorus", styled
+like a chorus.
 {% endcomment %}
-{% for section in sections %}
-{% if section.is_repeat %}
-<div class="lyrics-block {{ section.type }} repeat" data-pagefind-ignore>
-  <span class="lyric-line">{{ section.type }}</span>
-</div>
-{% else %}
-<div class="lyrics-block {{ section.type }}">
-  {% for line in section.lines %}
-  <span class="lyric-line">{{ line }}</span>
+{% for stanza in stanzas %}
+<div class="stanza">
+  {% for section in stanza %}
+  {% if section.is_repeat %}
+  <div class="lyrics-block {{ section.type }} repeat" data-pagefind-ignore>
+    <span class="lyric-line">{{ section.type }}</span>
+  </div>
+  {% else %}
+  <div class="lyrics-block {{ section.type }}">
+    {% for line in section.lines %}
+    <span class="lyric-line">{{ line }}</span>
+    {% endfor %}
+  </div>
+  {% endif %}
   {% endfor %}
 </div>
-{% endif %}
 {% endfor %}

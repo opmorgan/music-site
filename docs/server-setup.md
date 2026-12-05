@@ -42,6 +42,19 @@ SITE_URL=https://dev.lyrics.opmorgan.com
 
 It copies `scripts/server_setup.sh` to the server and runs it there. It asks for your sudo password. It installs a few Debian packages, uv and Python 3.14, makes the folders, writes `/srv/lyrics/dev/env` with a new secret key, and adds a nightly database backup to your crontab. It is safe to run again.
 
+### Email
+
+Signing up sends an email to confirm the address, so the site needs an SMTP server to send through: your email provider's, or a sending service such as Postmark, Mailgun or Amazon SES. Add these lines to `/srv/lyrics/dev/env` on the server (plain `NAME=value`, no quotes):
+
+```
+DJANGO_EMAIL_HOST=smtp.example.com
+DJANGO_EMAIL_USER=...
+DJANGO_EMAIL_PASSWORD=...
+DJANGO_EMAIL_FROM=lyrics@example.com
+```
+
+Port 587 with STARTTLS is assumed; add `DJANGO_EMAIL_PORT=...` for another. The site won't start without these four.
+
 ## 3. First deploy, without starting the site
 
 ```bash
@@ -244,6 +257,8 @@ Dev was set up when deploys imported the songs from markdown. To bring it up to 
 1. `./deploy_django.sh --dev --setup`, to add the nightly backup.
 2. `./deploy_django.sh --dev`. Its migrations remove the link between each song and its markdown file; the songs themselves stay.
 3. On the server, delete the old copy of the search index that used to be a static file: `rm -r /srv/lyrics/dev/app/staticfiles/pagefind`.
+
+Then, for sign-up and the song editor: add the email settings to `/srv/lyrics/dev/env` (see Email under step 2) before the next deploy. Staff accounts, such as the one from `createsuperuser`, sign in without a confirmed email address, so they don't need one at all; other accounts confirm theirs before their first sign-in.
 
 ## Troubleshooting
 

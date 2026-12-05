@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% comment %}
+allauth's pages (sign in, sign up, ...) inside the site's own layout.
+{% endcomment %}
+{% block title %}{% block head_title %}{% endblock %} | {% endblock %}
+{% block main %}
+<div class="account">
+  {% block content %}{% endblock %}
+</div>
+{% block extra_body %}{% endblock %}
+{% endblock %}

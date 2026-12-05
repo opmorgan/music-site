@@ -1,5 +1,5 @@
 {% load lyrics %}<p class="song-preview">
-  <a href="{{ song.get_absolute_url }}">{{ song.title }}</a>
+  <a href="{{ song.get_absolute_url }}">{{ song.title }}{% if song.visibility == "private" %} <span class="private-mark">{{ song.get_visibility_display|lower }}</span>{% endif %}</a>
   {% with text=song.preview_text %}{% if text %}
   <span class="song-preview__line">{{ text|truncate_at_word:70 }}</span>
   {% endif %}{% endwith %}

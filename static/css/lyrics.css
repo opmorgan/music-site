@@ -13,8 +13,11 @@
     /* font-weight: 400; */
 }
 
-.lyrics-block {
+.stanza {
     margin: 0 0 1rem;
+}
+
+.lyrics-block {
   overflow-x: hidden;
 }
 .lyric-line {
@@ -22,7 +25,4 @@
     display: block;
     padding-left: 1.5em;    /* how far wrapped lines are indented */
     text-indent: -1.5em;    /* pull the first line back to the edge */
-}
-.lyric-line:empty {
-    min-height: 1lh;        /* keep blank lines inside a block visible */
 }

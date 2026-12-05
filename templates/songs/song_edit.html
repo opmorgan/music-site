@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{% if song %}{{ song.title }}{% else %}Add song{% endif %} | {% endblock %}
+
+{% block main %}
+{% comment %}
+The editor looks like the song page: the title like its heading, the
+lyrics in the bracket format, coloured as you type by js/editor.js the way
+the page shows them. Without the script it is a plain form.
+{% endcomment %}
+<form class="editor" method="post">
+  {% csrf_token %}
+  {% if form.title %}
+  {{ form.title.errors }}
+  {% comment %}A one-line text box that wraps, as the heading does.{% endcomment %}
+  <textarea class="editor__title" name="{{ form.title.html_name }}" rows="1" placeholder="{{ form.title.label }}"
+            aria-label="{{ form.title.label }}" maxlength="200" required
+            {% if not song %}autofocus{% endif %}>{{ form.title.value|default:'' }}</textarea>
+  {% else %}
+  <h1 class="song-title">{{ song.title }}</h1>
+  {% endif %}
+
+  <div class="editor__lyrics" data-error-lines="{{ form.error_lines|join:',' }}">
+    <div class="editor__backdrop" aria-hidden="true"></div>
+    <textarea name="{{ form.lyrics.html_name }}" aria-label="{{ form.lyrics.label }}" placeholder="[verse]"
+              spellcheck="false" rows="12">
+{{ form.lyrics.value|default:'' }}</textarea>
+  </div>
+  {{ form.lyrics.errors }}
+
+  <div class="editor__details">
+    {% for field in form.detail_fields %}
+    <label class="editor__field">
+      <span>{{ field.label }}</span>
+      {{ field }}
+    </label>
+    {{ field.errors }}
+    {% endfor %}
+    {% if form.visibility %}
+    <div class="editor__visibility">
+      {% for choice in form.visibility %}{{ choice.tag }} <label for="{{ choice.id_for_label }}">{{ choice.choice_label|lower }}</label>{% endfor %}
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="editor__actions">
+    <button type="submit">Save</button>
+    <a href="{{ cancel_url }}">Cancel</a>
+  </div>
+</form>
+<script src="{% static 'js/editor.js' %}" defer></script>
+{% endblock %}

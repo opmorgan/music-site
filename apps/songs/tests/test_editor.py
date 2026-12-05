@@ -1,0 +1,209 @@
+from unittest import mock
+
+from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.core import mail
+from django.test import TestCase
+
+from apps.songbooks.models import CollectionItem
+from apps.songs.models import LyricVersion, Section, Song, Visibility
+
+from .helpers import make_site_collections, make_song
+
+User = get_user_model()
+
+
+class EditorTestCase(TestCase):
+    def setUp(self):
+        patcher = mock.patch("apps.songs.search.rebuild_in_background")
+        self.rebuild = patcher.start()
+        self.addCleanup(patcher.stop)
+        self.alice = User.objects.create_user("alice", password="pw")
+
+    def get(self, url):
+        return self.client.get(url, HTTP_HOST="localhost")
+
+    def post(self, url, data, **extra):
+        with self.captureOnCommitCallbacks(execute=True):
+            return self.client.post(url, data, HTTP_HOST="localhost", **extra)
+
+
+class AddSongTests(EditorTestCase):
+    def test_the_plus_is_in_the_navbar_and_asks_visitors_to_log_in(self):
+        self.assertContains(self.get("/"), 'class="navbar__add" href="/songs/new/"')
+        response = self.get("/songs/new/")
+        self.assertRedirects(response, "/accounts/login/?next=/songs/new/", fetch_redirect_response=False)
+
+    def test_a_new_song_is_private_and_belongs_to_its_author(self):
+        make_song("send-me-the-pillow")
+        self.client.force_login(self.alice)
+        self.assertEqual(self.get("/songs/new/").status_code, 200)
+        response = self.post("/songs/new/", {
+            "title": "Send Me the Pillow", "visibility": "private",
+            "lyrics": "[verse]\nSend me the pillow\n\n[chorus]\nThat you dream on\n\n[chorus]\n",
+            "source": "", "performed_by": "", "notes": "",
+        })
+        song = Song.objects.get(title="Send Me the Pillow", owner=self.alice)
+        self.assertEqual(song.slug, "send-me-the-pillow-2")  # the first slug was taken
+        self.assertRedirects(response, "/songs/send-me-the-pillow-2/", fetch_redirect_response=False)
+        self.assertEqual(song.visibility, Visibility.PRIVATE)
+        self.assertEqual(song.default_version.owner, self.alice)
+        self.assertEqual([(s.type, s.is_repeat) for s in song.sections],
+                         [("verse", False), ("chorus", False), ("chorus", True)])
+        self.rebuild.assert_called_once()
+
+    def test_bad_lyrics_show_their_line_numbers_and_save_nothing(self):
+        self.client.force_login(self.alice)
+        response = self.post("/songs/new/", {
+            "title": "Bad", "visibility": "private", "lyrics": "no header\n[bridge]\nx\n",
+            "source": "", "performed_by": "", "notes": "",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'data-error-lines="2"')  # line 1 is a verse
+        self.assertContains(response, "Line 2:")
+        self.assertFalse(Song.objects.filter(title="Bad").exists())
+
+
+class EditSongTests(EditorTestCase):
+    def setUp(self):
+        super().setUp()
+        self.song = make_song("pillow", sections=[("verse", "Old")])  # owned by "tester"
+
+    def edit(self, url="/songs/pillow/edit/", **data):
+        return self.post(url, {"title": "Pillow", "visibility": "public", "lyrics": "[verse]\nNew\n",
+                               "source": "", "performed_by": "", "notes": "", **data})
+
+    def test_only_the_owner_can_edit(self):
+        self.client.force_login(self.alice)
+        self.assertEqual(self.get("/songs/pillow/edit/").status_code, 403)
+        self.assertEqual(self.edit().status_code, 403)
+
+    def test_the_owner_edits_the_title_and_lyrics(self):
+        self.client.force_login(self.song.owner)
+        page = self.get("/songs/pillow/edit/")
+        self.assertContains(page, ">\nOld\n</textarea>")
+        self.assertRedirects(self.edit(title="Pillow Song"), "/songs/pillow/", fetch_redirect_response=False)
+        self.song.refresh_from_db()
+        self.assertEqual(self.song.title, "Pillow Song")
+        self.assertEqual([s.text for s in self.song.sections], ["New"])
+
+    def test_a_verse_and_its_refrain_show_as_one_stanza(self):
+        self.client.force_login(self.song.owner)
+        self.edit(lyrics="Verse line\n[refrain]\nRefrain line\n\nNext verse\n")
+        page = self.get("/songs/pillow/").content.decode()
+        self.assertEqual(page.count('<div class="stanza">'), 2)
+        first = page.split('<div class="stanza">')[1]
+        self.assertIn("Verse line", first)
+        self.assertIn('<div class="lyrics-block refrain">', first)
+        self.assertNotIn("Next verse", first)
+
+    def test_staff_edit_what_the_site_owns(self):
+        site = User.objects.create_user(settings.SITE_OWNER_USERNAME)
+        Song.objects.filter(pk=self.song.pk).update(owner=site)
+        LyricVersion.objects.filter(pk=self.song.default_version_id).update(owner=site)
+        self.client.force_login(self.alice)
+        self.assertEqual(self.get("/songs/pillow/edit/").status_code, 403)
+        self.alice.is_staff = True
+        self.alice.save()
+        self.assertEqual(self.edit().status_code, 302)
+
+    def test_a_version_owner_edits_their_version_but_not_the_song(self):
+        version = LyricVersion.objects.create(song=self.song, owner=self.alice, label="mine")
+        Section.objects.create(version=version, order=0, type="verse", text="Mine")
+        self.client.force_login(self.alice)
+        url = f"/songs/pillow/versions/{version.pk}/"
+        self.assertContains(self.get(url), "Mine")
+        page = self.get(url + "edit/")
+        self.assertNotContains(page, 'class="editor__title"')
+        self.assertEqual(self.get("/songs/pillow/edit/").status_code, 403)  # the default version
+
+        response = self.edit(url + "edit/", title="Hijacked", lyrics="[verse]\nChanged\n")
+        self.assertRedirects(response, url, fetch_redirect_response=False)
+        self.song.refresh_from_db()
+        self.assertEqual(self.song.title, "Pillow")
+        self.assertEqual([s.text for s in version.sections.all()], ["Changed"])
+        self.assertEqual([s.text for s in self.song.sections], ["Old"])
+
+
+class SongPageTests(EditorTestCase):
+    def test_visitors_see_only_the_title_and_lyrics(self):
+        make_song("pillow")
+        self.assertNotContains(self.get("/songs/pillow/"), "song-more")
+
+    def test_the_owner_sees_an_edit_link_in_the_closed_menu(self):
+        song = make_song("pillow")
+        self.client.force_login(song.owner)
+        page = self.get("/songs/pillow/")
+        self.assertContains(page, '<details class="song-more">')
+        self.assertContains(page, 'href="/songs/pillow/edit/"')
+
+    def test_private_songs_are_seen_only_by_their_owner(self):
+        song = make_song("secret", visibility=Visibility.PRIVATE)
+        self.assertEqual(self.get("/songs/secret/").status_code, 404)
+        self.assertNotContains(self.get("/songs/"), "/songs/secret/")
+        self.client.force_login(song.owner)
+        self.assertEqual(self.get("/songs/secret/").status_code, 200)
+        self.assertContains(self.get("/songs/"), "/songs/secret/")
+
+
+class CollectionCheckboxTests(EditorTestCase):
+    def test_staff_put_songs_in_the_site_collections(self):
+        song = make_song("pillow")
+        featured, learn, review = make_site_collections()
+        self.alice.is_staff = True
+        self.alice.save()
+        self.client.force_login(self.alice)
+        page = self.get("/songs/pillow/")
+        self.assertContains(page, f'value="{learn.pk}"')
+
+        response = self.post("/songs/pillow/collections/", {"collection": [learn.pk, review.pk]},
+                             HTTP_X_REQUESTED_WITH="fetch")
+        self.assertEqual(response.status_code, 204)
+        self.assertEqual(set(CollectionItem.objects.filter(song=song).values_list("collection", flat=True)),
+                         {learn.pk, review.pk})
+
+        self.post("/songs/pillow/collections/", {"collection": [learn.pk]})
+        self.assertEqual(list(CollectionItem.objects.filter(song=song).values_list("collection", flat=True)),
+                         [learn.pk])
+
+    def test_other_users_cannot_change_the_site_collections(self):
+        make_song("pillow")
+        make_site_collections()
+        self.client.force_login(self.alice)
+        self.assertNotContains(self.get("/songs/pillow/"), "song-collections")
+        self.post("/songs/pillow/collections/", {"collection": ["1", "2", "3"]})
+        self.assertFalse(CollectionItem.objects.exists())
+
+
+class SignUpTests(TestCase):
+    def test_signing_up_sends_a_confirmation_email(self):
+        response = self.client.post("/accounts/signup/", {
+            "email": "new@example.com", "username": "newcomer",
+            "password1": "a long pass phrase", "password2": "a long pass phrase",
+        }, HTTP_HOST="localhost")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("new@example.com", mail.outbox[0].to)
+
+    def test_the_site_owner_username_is_reserved(self):
+        self.client.post("/accounts/signup/", {
+            "email": "x@example.com", "username": settings.SITE_OWNER_USERNAME,
+            "password1": "a long pass phrase", "password2": "a long pass phrase",
+        }, HTTP_HOST="localhost")
+        self.assertFalse(User.objects.filter(email="x@example.com").exists())
+
+
+class SignInTests(TestCase):
+    def sign_in(self, username):
+        return self.client.post("/accounts/login/", {"login": username, "password": "a long pass phrase"},
+                                HTTP_HOST="localhost")
+
+    def test_staff_sign_in_without_a_confirmed_email(self):
+        User.objects.create_superuser("boss", email="", password="a long pass phrase")
+        self.assertRedirects(self.sign_in("boss"), "/", fetch_redirect_response=False)
+        self.assertEqual(mail.outbox, [])
+
+    def test_everyone_else_confirms_their_email_first(self):
+        User.objects.create_user("someone", email="someone@example.com", password="a long pass phrase")
+        self.assertRedirects(self.sign_in("someone"), "/accounts/confirm-email/", fetch_redirect_response=False)
+        self.assertEqual(len(mail.outbox), 1)

@@ -1,14 +1,24 @@
 from django.conf import settings
 from django.db import models
+from django.db.models import Q
 from django.urls import reverse
 
-from apps.songs.models import LyricVersion, Song, Visibility
+from apps.songs.models import LyricVersion, Song, Visibility, site_owner_id
 
 
 class CollectionQuerySet(models.QuerySet):
     def site(self):
         """The site's public collections (featured, learn, review), owned by the import user."""
         return self.filter(owner__username=settings.SITE_OWNER_USERNAME, visibility=Visibility.PUBLIC)
+
+    def editable_by(self, user):
+        """The collections user can add songs to (see apps.songs.models.can_edit)."""
+        if not user.is_authenticated:
+            return self.none()
+        mine = Q(owner=user)
+        if user.is_staff:
+            mine |= Q(owner_id=site_owner_id())
+        return self.filter(mine)
 
 
 class Collection(models.Model):

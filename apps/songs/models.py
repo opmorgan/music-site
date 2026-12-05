@@ -12,9 +12,35 @@ class Visibility(models.TextChoices):
     PUBLIC = "public"
 
 
-class SongQuerySet(models.QuerySet):
+def can_edit(user, owner_id):
+    """Whether user may edit something owned by owner_id.
+
+    Users edit what they own. Staff also edit what the site owns
+    (settings.SITE_OWNER_USERNAME): the imported songs and the site's
+    collections.
+    """
+    if not user.is_authenticated:
+        return False
+    if owner_id == user.pk:
+        return True
+    return user.is_staff and site_owner_id() == owner_id
+
+
+def site_owner_id():
+    from django.contrib.auth import get_user_model
+
+    return get_user_model().objects.filter(username=settings.SITE_OWNER_USERNAME).values_list("pk", flat=True).first()
+
+
+class SongQuerySet(models.QuerySet["Song"]):
     def public(self):
         return self.filter(visibility=Visibility.PUBLIC)
+
+    def visible_to(self, user):
+        """Public songs, and the user's own private ones."""
+        if not user.is_authenticated:
+            return self.public()
+        return self.filter(Q(visibility=Visibility.PUBLIC) | Q(owner=user))
 
     def with_lyrics(self):
         """Fetch each song's default version and its sections in a few queries."""
@@ -67,9 +93,9 @@ class Song(models.Model):
 
 
 class LyricVersion(models.Model):
-    """One version of a song's words, with where it came from."""
-
     song = models.ForeignKey(Song, on_delete=models.CASCADE, related_name="versions")
+    # Who can edit these words. Starts as the song's owner.
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="lyric_versions")
     label = models.CharField(max_length=200, blank=True)
     source = models.CharField(max_length=500, blank=True, help_text="Where the words came from (often a URL).")
     performed_by = models.CharField(max_length=200, blank=True)
@@ -82,22 +108,30 @@ class LyricVersion(models.Model):
     def __str__(self):
         return f"{self.song} ({self.label})" if self.label else str(self.song)
 
+    def get_absolute_url(self):
+        if self.pk == self.song.default_version_id:
+            return self.song.get_absolute_url()
+        return reverse("version_detail", args=[self.song.slug, self.pk])
+
+    def get_edit_url(self):
+        if self.pk == self.song.default_version_id:
+            return reverse("song_edit", args=[self.song.slug])
+        return reverse("version_edit", args=[self.song.slug, self.pk])
+
 
 SECTION_TYPE_CHOICES = [(t, t) for t in SECTION_TYPES]
 
 
 class Section(models.Model):
-    """One section of a LyricVersion. See song_format.py for the rules.
-
-    A repeat (is_repeat) has no text of its own: it stands for the
-    version's written-out section of the same type.
-    """
 
     version = models.ForeignKey(LyricVersion, on_delete=models.CASCADE, related_name="sections")
     order = models.PositiveIntegerField()
     type = models.CharField(max_length=20, choices=SECTION_TYPE_CHOICES)
     text = models.TextField(blank=True, help_text="One lyric line per line.")
     is_repeat = models.BooleanField(default=False)
+    # Shown together with the section before it, as one stanza (in the
+    # text, no blank line between them).
+    joins_previous = models.BooleanField(default=False)
 
     class Meta:
         ordering = ["version", "order"]

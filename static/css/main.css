@@ -402,3 +402,215 @@ h2 { font-size: 1.2rem; }
   font-display: swap;
   src: url("/fonts/CormorantGaramond/CormorantGaramond-SemiBold.ttf") format("truetype");
 } */
+
+/* ---------- Buttons that look like links ---------- */
+.editor__actions button,
+.song-collections button,
+.account button {
+  font: inherit;
+  color: var(--text-red);
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.editor__actions button:hover,
+.song-collections button:hover,
+.account button:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+
+/* ---------- Add song (+) in the navbar ---------- */
+.navbar__add {
+  order: 2;                   /* after the menu on wide screens */
+  color: var(--text-black);
+  font-size: 1.4rem;
+  line-height: 1;
+}
+.navbar__add:hover { text-decoration: none; color: var(--text-red); }
+.navbar nav { order: 1; }
+@media (max-width: 500px) {
+  .navbar__add { order: 0; } /* stays in the bar, next to the menu button */
+}
+
+
+/* ---------- Song page: the closed "more" menu ---------- */
+.private-mark {
+  font-size: 0.85rem;
+  font-style: italic;
+  color: var(--text-light-gray);
+}
+.song-more {
+  margin-top: 2rem;
+  font-size: 0.85rem;
+  color: var(--text-light-gray);
+}
+.song-more summary {
+  list-style: none;           /* no triangle */
+  cursor: pointer;
+  width: max-content;
+  font-size: 1.2rem;
+  line-height: 1;
+}
+.song-more summary::-webkit-details-marker { display: none; }
+.song-more summary:hover,
+.song-more[open] summary { color: var(--text-black); }
+.song-more__body {
+  margin-top: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--line-gray);
+}
+.song-more__body p { margin: 0 0 0.5rem; }
+.song-collections label {
+  display: block;
+  color: var(--text-black);
+  cursor: pointer;
+}
+.song-collections input { accent-color: var(--text-red); }
+
+
+/* ---------- Song editor ---------- */
+.editor input,
+.editor textarea {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  margin: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+.editor :focus { outline: none; }
+.editor ::placeholder { color: var(--text-light-gray); opacity: 1; }
+.editor .errorlist {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+  font-size: 0.85rem;
+  color: var(--text-red);
+}
+
+/* The title looks like the song page's heading. */
+.editor__title.editor__title {
+  display: block;
+  resize: none;
+  overflow: hidden;
+  font-size: 1.6rem;
+  font-weight: bold;
+  margin-bottom: 0.75rem;
+  padding-bottom: 0.2rem;
+  border-bottom: 1px solid transparent;
+}
+.editor__title:focus { border-bottom-color: var(--line-gray); }
+
+/* The lyrics: a text box over a coloured copy of its text (js/editor.js).
+   Both must lay text out identically, so they share every setting that
+   affects where the words fall. */
+.editor__lyrics { position: relative; }
+.editor__lyrics textarea,
+.editor__backdrop {
+  font: inherit;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  padding: 0;
+  margin: 0;
+}
+.editor__lyrics textarea {
+  display: block;
+  resize: none;
+  overflow: hidden;
+  min-height: 12lh;
+}
+.editor__backdrop { display: none; }
+.editor__lyrics--live .editor__backdrop {
+  display: block;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.editor__lyrics--live textarea {
+  position: relative;          /* above the copy, which shows through */
+  color: transparent;
+  caret-color: var(--text-black);
+}
+.editor__lyrics--live textarea::selection { background: rgba(161, 18, 18, 0.15); }
+.editor__header { color: var(--text-light-gray); }
+/* A chorus is grey with a line beside it, as on the song page; the line
+   sits in the margin so the words don't move. */
+.editor__set-off {
+  position: relative;
+  color: var(--text-light-gray);
+}
+.editor__set-off::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 -0.75rem;
+  border-left: 1px solid var(--line-gray);
+}
+.editor__error { color: var(--text-red); }
+
+/* Source, performed by, notes, visibility: small, under a rule. */
+.editor__details {
+  margin-top: 1.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line-gray);
+  font-size: 0.85rem;
+}
+.editor__field {
+  display: grid;
+  grid-template-columns: 7rem 1fr;
+  align-items: baseline;
+  margin-bottom: 0.4rem;
+}
+.editor__field span { color: var(--text-light-gray); }
+.editor__field input,
+.editor__field textarea {
+  border-bottom: 1px solid var(--background-accent);
+  resize: none;
+  overflow: hidden;
+}
+.editor__field :focus { border-bottom-color: var(--line-gray); }
+.editor__visibility { margin-top: 0.75rem; }
+.editor__visibility input { width: auto; accent-color: var(--text-red); }
+.editor__visibility label { margin-right: 1rem; }
+.editor__actions {
+  display: flex;
+  gap: 1.5rem;
+  margin-top: 1.5rem;
+}
+
+
+/* ---------- Accounts (allauth) and messages ---------- */
+.messages {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+  font-size: 0.85rem;
+  font-style: italic;
+  color: var(--text-light-gray);
+}
+.account h1 {
+  margin-top: 0;
+  padding-bottom: 0.2rem;
+  border-bottom: 1px solid var(--line-gray);
+}
+.account label { display: block; font-size: 0.85rem; color: var(--text-light-gray); }
+.account input:not([type="checkbox"]) {
+  font: inherit;
+  width: 100%;
+  box-sizing: border-box;
+  border: 0;
+  border-bottom: 1px solid var(--line-gray);
+  background: none;
+  padding: 0.1rem 0;
+}
+.account input:focus { outline: none; border-bottom-color: var(--text-black); }
+.account input[type="checkbox"] { accent-color: var(--text-red); }
+.account .errorlist { color: var(--text-red); font-size: 0.85rem; padding-left: 0; list-style: none; }
+body > footer { flex-direction: column; padding-block: 0.6rem; }
+.footer-account a { color: var(--text-light-gray); }

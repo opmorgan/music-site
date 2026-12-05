@@ -1,22 +1,29 @@
-"""Parse the lyrics body of a song file.
+"""Parse and write a song's lyrics as text.
 
 Format:
 
-    [verse]
-    First line
-    Second line
+    Send me the pillow that you dream on
+    Don't you know that I still care for you?
+    [refrain]
+    Send me the pillow that you dream on
+    So darling, I can dream on it, too
+
+    Each night while I'm sleeping oh, so lonely
+    I'll share your love in dreams that once were true
+    [refrain]
+    Send me the pillow that you dream on
+    Maybe time will let our dreams come true
 
     [chorus]
-    Chorus line
-
-    [verse]
     ...
 
     [chorus]
 
-A line that holds only [type] starts a section. The section runs until the
-next header. Blank lines at the start and end of a section are dropped;
-blank lines inside a section are kept.
+Blank lines separate stanzas. A stanza is one or more sections; a line
+that holds only [type] starts a section. Lines at the start of a stanza
+with no header above them are a verse. A header with no blank line before
+it joins the stanza above (like the refrains here): the page shows the two
+sections together, with no space between them.
 
 Rules:
 - Types: verse, chorus, prechorus, postchorus, refrain.
@@ -26,7 +33,7 @@ Rules:
 - refrain is written out each time (its words can change). It cannot be
   empty.
 - verse cannot be empty.
-- Text before the first header is an error. HTML comments are ignored.
+- HTML comments are ignored.
 """
 
 import re
@@ -42,9 +49,11 @@ COMMENT_RE = re.compile(r"<!--.*?-->", re.S)
 @dataclass
 class Section:
     type: str
-    line: int  # line number of the header
+    line: int  # line number of the header (or first line, for an untagged verse)
     lines: list = field(default_factory=list)
     is_repeat: bool = False
+    # In the same stanza as the section before it (no blank line between).
+    joins_previous: bool = False
 
 
 @dataclass
@@ -58,51 +67,45 @@ def _blank_out_comments(text):
     return COMMENT_RE.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), text)
 
 
-def _trim_blank_lines(lines):
-    start, end = 0, len(lines)
-    while start < end and not lines[start]:
-        start += 1
-    while end > start and not lines[end - 1]:
-        end -= 1
-    return lines[start:end]
-
-
 def parse_lyrics(text, first_line=1):
     """Return (sections, errors) for a lyrics body.
 
-    first_line is the file line number of the first line of text. Sections
-    with errors are still returned where possible, so callers can show
-    every problem at once.
+    first_line is the line number of the first line of text. Sections with
+    errors are still returned where possible, so callers can show every
+    problem at once.
     """
     errors = []
-    raw_sections = []  # (type, header line, body lines)
-    current = None
+    sections = []
+    current = None  # the section lines are added to; None at a stanza break
 
-    for offset, raw in enumerate(_blank_out_comments(text).split("\n")):
+    for offset, (raw, original) in enumerate(zip(_blank_out_comments(text).split("\n"), text.split("\n"))):
         lineno = first_line + offset
         line = raw.strip()
+        if not line and original.strip():
+            continue  # only a comment: neither a line nor a stanza break
+        if not line:
+            current = None
+            continue
         header = HEADER_RE.match(line)
         if header:
             stype = header.group("type")
             if stype not in SECTION_TYPES:
                 errors.append(LyricsError(lineno, f"unknown section type [{stype}] "
                                           f"(expected one of: {', '.join(SECTION_TYPES)})"))
-            current = (stype, lineno, [])
-            raw_sections.append(current)
-        elif current is not None:
-            current[2].append(line)
-        elif line:
-            errors.append(LyricsError(lineno, "lyrics before the first [section] header"))
+            current = Section(type=stype, line=lineno, joins_previous=current is not None)
+            sections.append(current)
+        else:
+            if current is None:
+                current = Section(type="verse", line=lineno)
+                sections.append(current)
+            current.lines.append(line)
 
-    sections = []
     written = {}  # type -> header line of the written-out section
-    for stype, lineno, body in raw_sections:
-        lines = _trim_blank_lines(body)
-        section = Section(type=stype, line=lineno, lines=lines)
+    for section in sections:
+        stype, lineno = section.type, section.line
         if stype not in SECTION_TYPES:
-            sections.append(section)
             continue
-        if not lines:
+        if not section.lines:
             if stype in REPEATABLE_TYPES:
                 section.is_repeat = True
                 if stype not in written:
@@ -117,9 +120,20 @@ def parse_lyrics(text, first_line=1):
                                           f"it, or use [refrain] if the words change"))
             else:
                 written[stype] = lineno
-        sections.append(section)
 
+    errors.sort(key=lambda e: e.line)
     return sections, errors
+
+
+def stanzas(sections):
+    """Group sections into stanzas: lists of sections shown together."""
+    groups = []
+    for section in sections:
+        if section.joins_previous and groups:
+            groups[-1].append(section)
+        else:
+            groups.append([section])
+    return groups
 
 
 def preview_text(sections):
@@ -128,11 +142,16 @@ def preview_text(sections):
 
 
 def format_lyrics(sections):
-    """The bracket-format text for sections; parse_lyrics reads it back.
+    """The text for sections; parse_lyrics reads it back.
 
-    Takes parsed sections or Section models (anything with type, lines and
-    is_repeat).
+    Takes parsed sections or Section models (anything with type, lines,
+    is_repeat and joins_previous). A verse that starts a stanza is written
+    without its header.
     """
-    return "\n\n".join(
-        "\n".join([f"[{s.type}]", *([] if s.is_repeat else s.lines)]) for s in sections
-    ) + ("\n" if sections else "")
+    text = ""
+    for i, s in enumerate(sections):
+        if i:
+            text += "\n" if s.joins_previous else "\n\n"
+        untagged = s.type == "verse" and not s.joins_previous and s.lines
+        text += "\n".join([*([] if untagged else [f"[{s.type}]"]), *([] if s.is_repeat else s.lines)])
+    return text + ("\n" if sections else "")

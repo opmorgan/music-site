@@ -62,7 +62,7 @@ class LyricVersionAdmin(RebuildSearchIndexMixin, admin.ModelAdmin):
     form = LyricVersionForm
     list_display = ["__str__", "label", "performed_by", "source"]
     search_fields = ["song__title", "label"]
-    fields = ["song", "label", "lyrics", *VERSION_FIELDS]
+    fields = ["song", "owner", "label", "lyrics", *VERSION_FIELDS]
 
     def save_model(self, request, obj, form, change):
         super().save_model(request, obj, form, change)

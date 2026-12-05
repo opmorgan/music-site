@@ -1,1 +1,9 @@
-{% if last_updated %}<p>Last updated {{ last_updated|date:"F j, Y" }}</p>{% endif %}
+{% load i18n %}{% if last_updated %}<p>Last updated {{ last_updated|date:"F j, Y" }}</p>{% endif %}
+{% comment %}The account links use allauth's own wording.{% endcomment %}
+<p class="footer-account">
+  {% if user.is_authenticated %}
+  <a href="{% url 'account_email' %}">{{ user.username }}</a> · <a href="{% url 'account_logout' %}">{% trans "Sign Out" %}</a>
+  {% else %}
+  <a href="{% url 'account_login' %}">{% trans "Sign In" %}</a> · <a href="{% url 'account_signup' %}">{% trans "Sign Up" %}</a>
+  {% endif %}
+</p>

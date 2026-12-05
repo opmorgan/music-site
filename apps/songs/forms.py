@@ -1,14 +1,13 @@
 """Forms that edit lyrics as bracket-format text (see song_format.py)."""
 
 from django import forms
+from django.db import transaction
+from django.utils.text import slugify
 
 from .models import LyricVersion, Section, Song
 from .song_format import format_lyrics, parse_lyrics
 
 LYRICS_HELP = (
-    "Start each section with a line that holds only its type: [verse], [chorus], [prechorus], "
-    "[postchorus] or [refrain]. Write a chorus, prechorus or postchorus out once; to repeat it, "
-    "write its header with no lines under it. Write each refrain out in full."
 )
 
 # LyricVersion fields that the song form edits for the song's default version.
@@ -16,7 +15,6 @@ VERSION_FIELDS = ["source", "performed_by", "added_by", "notes"]
 
 
 class LyricsField(forms.CharField):
-    """A text box of bracket-format lyrics. Cleans to a list of parsed sections."""
 
     def __init__(self, **kwargs):
         super().__init__(
@@ -27,6 +25,8 @@ class LyricsField(forms.CharField):
 
     def clean(self, value):
         sections, errors = parse_lyrics(super().clean(value).replace("\r\n", "\n"))
+        # For the editor, which marks these lines.
+        self.error_lines = [e.line for e in errors]
         if errors:
             raise forms.ValidationError([f"Line {e.line}: {e.message}" for e in errors])
         return sections
@@ -36,7 +36,8 @@ def save_sections(version, sections):
     """Replace version's sections with parsed sections."""
     version.sections.all().delete()
     Section.objects.bulk_create(
-        Section(version=version, order=i, type=s.type, text="\n".join(s.lines), is_repeat=s.is_repeat)
+        Section(version=version, order=i, type=s.type, text="\n".join(s.lines), is_repeat=s.is_repeat,
+                joins_previous=s.joins_previous)
         for i, s in enumerate(sections)
     )
 
@@ -46,7 +47,7 @@ class LyricVersionForm(forms.ModelForm):
 
     class Meta:
         model = LyricVersion
-        fields = ["song", "label", *VERSION_FIELDS]
+        fields = ["song", "owner", "label", *VERSION_FIELDS]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -63,7 +64,6 @@ def _version_field(name):
 
 
 class SongForm(forms.ModelForm):
-    """A song, with the lyrics and sources of its default version."""
 
     lyrics = LyricsField()
     source = _version_field("source")
@@ -83,9 +83,8 @@ class SongForm(forms.ModelForm):
             self.initial["lyrics"] = format_lyrics(version.sections.all())
 
     def save_version(self):
-        """Save the default version and its sections. Call after the song is saved."""
         song = self.instance
-        version = song.default_version or LyricVersion(song=song)
+        version = song.default_version or LyricVersion(song=song, owner=song.owner)
         for name in VERSION_FIELDS:
             setattr(version, name, self.cleaned_data[name])
         version.save()
@@ -93,3 +92,72 @@ class SongForm(forms.ModelForm):
         if song.default_version_id != version.pk:
             song.default_version = version
             song.save(update_fields=["default_version"])
+
+
+# Slugs that would collide with other URLs under /songs/.
+RESERVED_SLUGS = {"new"}
+
+
+def unique_slug(title):
+    base = slugify(title)[:190] or "song"
+    slug, n = base, 1
+    while slug in RESERVED_SLUGS or Song.objects.filter(slug=slug).exists():
+        n += 1
+        slug = f"{base}-{n}"
+    return slug
+
+
+class EditorForm(forms.Form):
+    """The site's song editor (not the admin): one version's words.
+
+    The song's own fields (title, visibility) are there only for someone who
+    can edit the song. A new song is owned by its author, and so is its
+    first version.
+    """
+
+    title = Song._meta.get_field("title").formfield()
+    visibility = forms.ChoiceField(choices=Song._meta.get_field("visibility").choices, widget=forms.RadioSelect)
+    lyrics = LyricsField()
+    source = _version_field("source")
+    performed_by = _version_field("performed_by")
+    notes = _version_field("notes")
+
+    def __init__(self, *args, song=None, version=None, can_edit_song=True, **kwargs):
+        self.song, self.version = song, version
+        initial = {"visibility": Song._meta.get_field("visibility").default}
+        if song:
+            initial.update(title=song.title, visibility=song.visibility)
+        if version:
+            initial.update({f: getattr(version, f) for f in ["source", "performed_by", "notes"]})
+            initial["lyrics"] = format_lyrics(version.sections.all())
+        super().__init__(*args, initial=initial, **kwargs)
+        self.fields["lyrics"].widget.attrs.update(placeholder="[verse]", spellcheck="false")
+        self.fields["lyrics"].help_text = ""
+        self.fields["notes"].widget.attrs["rows"] = 2
+        if not can_edit_song:
+            del self.fields["title"], self.fields["visibility"]
+
+    def detail_fields(self):
+        return [self["source"], self["performed_by"], self["notes"]]
+
+    @property
+    def error_lines(self):
+        return getattr(self.fields["lyrics"], "error_lines", [])
+
+    @transaction.atomic
+    def save(self, user):
+        """Save, and return the version."""
+        data = self.cleaned_data
+        song = self.song or Song(owner=user, slug=unique_slug(data["title"]))
+        if "title" in data:
+            song.title, song.visibility = data["title"], data["visibility"]
+        song.save()  # also bumps the song's "last updated" date
+        version = self.version or LyricVersion(song=song, owner=user)
+        for name in ["source", "performed_by", "notes"]:
+            setattr(version, name, data[name])
+        version.save()
+        save_sections(version, data["lyrics"])
+        if song.default_version_id is None:
+            song.default_version = version
+            song.save(update_fields=["default_version"])
+        return version

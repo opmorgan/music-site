@@ -9,7 +9,7 @@ def make_song(slug, title=None, sections=(("verse", "A line"),), visibility=Visi
     """A song with sections given as (type, text) pairs; empty text is a repeat."""
     owner, _ = get_user_model().objects.get_or_create(username="tester")
     song = Song.objects.create(title=title or slug.title(), slug=slug, owner=owner, visibility=visibility)
-    song.default_version = LyricVersion.objects.create(song=song)
+    song.default_version = LyricVersion.objects.create(song=song, owner=owner)
     song.save()
     Section.objects.bulk_create(
         Section(version=song.default_version, order=i, type=t, text=text, is_repeat=not text)

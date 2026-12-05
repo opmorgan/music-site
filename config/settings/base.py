@@ -11,6 +11,8 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "allauth",
+    "allauth.account",
     "apps.accounts",
     "apps.songs",
     "apps.songbooks",
@@ -25,6 +27,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "allauth.account.middleware.AccountMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -48,6 +51,23 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 
 AUTH_USER_MODEL = "accounts.User"
+
+# Accounts: anyone can sign up (django-allauth, at /accounts/). A new
+# account has to confirm its email address before it can log in.
+AUTHENTICATION_BACKENDS = [
+    "django.contrib.auth.backends.ModelBackend",
+    "allauth.account.auth_backends.AuthenticationBackend",
+]
+ACCOUNT_LOGIN_METHODS = {"username", "email"}
+ACCOUNT_SIGNUP_FIELDS = ["email*", "username*", "password1*", "password2*"]
+ACCOUNT_EMAIL_VERIFICATION = "mandatory"
+# ...except staff, who may have no email address (apps/accounts/adapter.py).
+ACCOUNT_ADAPTER = "apps.accounts.adapter.AccountAdapter"
+ACCOUNT_LOGIN_ON_EMAIL_CONFIRMATION = True
+LOGIN_URL = "account_login"
+LOGIN_REDIRECT_URL = "/"
+ACCOUNT_LOGOUT_REDIRECT_URL = "/"
+# Set in dev.py and prod.py: EMAIL_BACKEND and DEFAULT_FROM_EMAIL.
 
 DATABASES = {
     "default": {
@@ -99,3 +119,4 @@ PAGEFIND_DIR = BASE_DIR / "build" / "pagefind"
 # User that owns the site's own collections (featured, learn, review),
 # which the home page and menu show.
 SITE_OWNER_USERNAME = "site"
+ACCOUNT_USERNAME_BLACKLIST = [SITE_OWNER_USERNAME, "admin"]

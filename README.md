@@ -15,7 +15,7 @@ uv run python manage.py runserver          # http://localhost:8000
 uv run python manage.py test
 ```
 
-A new local database has no songs. To work with a copy of the real ones, pull the server's backups (see Backups) and copy one over `db.sqlite3`:
+Sign-up emails are printed by `runserver` instead of being sent. A new local database has no songs. To work with a copy of the real ones, pull the server's backups (see Backups) and copy one over `db.sqlite3`:
 
 ```bash
 scripts/pull_backups.sh --dev
@@ -26,22 +26,22 @@ uv run python manage.py build_search_index
 
 ## Editing songs
 
-In the admin, open a song (or **Add song**). The **Lyrics** box takes the whole song as text. A line with only `[type]` on it starts a section:
+Anyone can sign up (`/accounts/signup/`) and add songs with the **+** in the menu. On a song's page, the **⋯** under the lyrics opens a menu with an edit link, for songs you own, and the collections you can add it to. The editor and the admin take lyrics in the same format. Staff can also edit the site's own songs and collections (those owned by the `site` account).
+
+In the admin, open a song (or **Add song**). The **Lyrics** box takes the whole song as text, in stanzas separated by blank lines. A stanza with no header is a verse. A line with only `[type]` on it starts a section of that type; with no blank line before it, the section joins the stanza above, like the refrains here:
 
 ```
-[verse]
 Send me the pillow that you dream on
 Don't you know that I still care for you?
-
-[chorus]
+[refrain]
 Send me the pillow that you dream on
 So darling, I can dream on it, too
 
-[verse]
 Each night while I'm sleeping oh, so lonely
 I'll share your love in dreams that once were true
-
-[chorus]
+[refrain]
+Send me the pillow that you dream on
+Maybe time will let our dreams come true
 ```
 
 - The section types are `verse`, `chorus`, `prechorus`, `postchorus` and `refrain`.

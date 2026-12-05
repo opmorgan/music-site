@@ -24,6 +24,7 @@ import tempfile
 from pathlib import Path
 
 from django.conf import settings
+from django.contrib.auth.models import AnonymousUser
 from django.db import transaction
 from django.test import RequestFactory
 from django.urls import resolve
@@ -34,8 +35,9 @@ from .models import Song
 
 
 def render_page(url):
-    """Render a URL through its view, as a browser would get it."""
+    """Render a URL through its view, as a logged-out visitor would get it."""
     request = RequestFactory().get(url)
+    request.user = AnonymousUser()
     match = resolve(url)
     response = match.func(request, *match.args, **match.kwargs)
     if response.status_code != 200:

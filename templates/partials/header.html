@@ -22,6 +22,11 @@
       <div aria-live="polite" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;"></div>
     </pagefind-searchbox>
   </div>
+  {% comment %}
+  Before the menu in the page, so it stays in the bar on phones (next to the
+  menu button); CSS moves it after the menu on wider screens.
+  {% endcomment %}
+  <a class="navbar__add" href="{% url 'song_new' %}" title="Add song" aria-label="Add song">+</a>
   <input id="menu-toggle" type="checkbox">
   <label class="menu-button-container" for="menu-toggle" aria-label="Menu">
     <span class="menu-button"></span>

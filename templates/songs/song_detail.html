@@ -1,10 +1,35 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}{{ song.title }} | {% endblock %}
 
 {% block main %}
 <div data-pagefind-body>
   <h1 class="song-title">{{ song.title }}</h1>
-  {% include "partials/lyrics.html" with sections=song.sections %}
+  {% include "partials/lyrics.html" %}
 </div>
+{% comment %}
+More about the song, closed until opened. Only shown to someone logged in
+with something to do here. (The search index renders pages logged out, so
+none of this is indexed.)
+{% endcomment %}
+{% if can_edit or collections or song.visibility == "private" %}
+<details class="song-more">
+  <summary>⋯</summary>
+  <div class="song-more__body">
+    {% if song.visibility == "private" %}<p class="private-mark">{{ song.get_visibility_display|lower }}</p>{% endif %}
+    {% if can_edit %}<p><a href="{% if version %}{{ version.get_edit_url }}{% else %}{% url 'song_edit' song.slug %}{% endif %}">edit</a></p>{% endif %}
+    {% if collections %}
+    <form class="song-collections" method="post" action="{% url 'song_collections' song.slug %}">
+      {% csrf_token %}
+      {% for collection, checked in collections %}
+      <label><input type="checkbox" name="collection" value="{{ collection.pk }}"{% if checked %} checked{% endif %}> {{ collection.name }}</label>
+      {% endfor %}
+      <button type="submit">Save</button>
+    </form>
+    {% endif %}
+  </div>
+</details>
+<script src="{% static 'js/song_more.js' %}" defer></script>
+{% endif %}
 {% endblock %}

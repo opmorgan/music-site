@@ -1,35 +1,46 @@
 from django.test import SimpleTestCase
 
-from apps.songs.song_format import format_lyrics, parse_lyrics, preview_text
+from apps.songs.song_format import format_lyrics, parse_lyrics, preview_text, stanzas
 
 PILLOW = """
-[verse]
 Send me the pillow that you dream on
 Don't you know that I still care for you?
-
-[chorus]
+[refrain]
 Send me the pillow that you dream on
 So darling, I can dream on it, too
 
-[verse]
+[chorus]
 Each night while I'm sleeping oh, so lonely
 
+Another verse
 [chorus]
 """
 
 
+def shape(sections):
+    return [(s.type, s.is_repeat, s.joins_previous, len(s.lines)) for s in sections]
+
+
 class ParseLyricsTests(SimpleTestCase):
-    def test_sections_and_repeats(self):
+    def test_untagged_stanzas_are_verses_and_headers_join_the_stanza_above(self):
         sections, errors = parse_lyrics(PILLOW)
         self.assertEqual(errors, [])
-        self.assertEqual(
-            [(s.type, s.is_repeat, len(s.lines)) for s in sections],
-            [("verse", False, 2), ("chorus", False, 2), ("verse", False, 1), ("chorus", True, 0)],
-        )
+        self.assertEqual(shape(sections), [
+            ("verse", False, False, 2),
+            ("refrain", False, True, 2),
+            ("chorus", False, False, 1),
+            ("verse", False, False, 1),
+            ("chorus", True, True, 0),
+        ])
+        self.assertEqual([len(group) for group in stanzas(sections)], [2, 1, 2])
 
-    def test_blank_lines_inside_a_section_are_kept(self):
-        sections, _ = parse_lyrics("[verse]\n\nA\n\nB\n\n\n[chorus]\nC\n")
-        self.assertEqual(sections[0].lines, ["A", "", "B"])
+    def test_a_blank_line_ends_a_section(self):
+        sections, _ = parse_lyrics("\n\n[chorus]\nA\nB\n\n\nC\n\n")
+        self.assertEqual(shape(sections), [("chorus", False, False, 2), ("verse", False, False, 1)])
+
+    def test_a_comment_line_does_not_end_a_stanza(self):
+        sections, _ = parse_lyrics("A\n<!-- note -->\nB\n")
+        self.assertEqual([s.lines for s in sections], [["A", "B"]])
 
     def test_comments_are_ignored_and_line_numbers_kept(self):
         sections, errors = parse_lyrics("<!-- one\ntwo -->\n[verse]\n", first_line=10)
@@ -40,7 +51,7 @@ class ParseLyricsTests(SimpleTestCase):
 
     def test_errors(self):
         text = "\n".join([
-            "stray",         # 1
+            "a verse",       # 1 fine: an untagged verse
             "[chorus]",      # 2 repeat before written
             "[Chorus]",      # 3 unknown type
             "x",             # 4
@@ -52,11 +63,10 @@ class ParseLyricsTests(SimpleTestCase):
             "[verse]",       # 10 empty verse
         ])
         _, errors = parse_lyrics(text)
-        self.assertEqual([e.line for e in errors], [1, 3, 2, 7, 9, 10])
-        self.assertIn("lyrics before the first", errors[0].message)
+        self.assertEqual([e.line for e in errors], [2, 3, 7, 9, 10])
+        self.assertIn("repeat comes before", errors[0].message)
         self.assertIn("unknown section type [Chorus]", errors[1].message)
-        self.assertIn("repeat comes before", errors[2].message)
-        self.assertIn("written out again", errors[3].message)
+        self.assertIn("written out again", errors[2].message)
 
     def test_refrain_can_repeat_with_different_words(self):
         _, errors = parse_lyrics("[refrain]\nAnd now\n[verse]\nv\n[refrain]\nBut now\n")
@@ -66,7 +76,7 @@ class ParseLyricsTests(SimpleTestCase):
         sections, _ = parse_lyrics(PILLOW)
         self.assertTrue(preview_text(sections).startswith(
             "Send me the pillow that you dream on Don't you know"))
-        self.assertEqual(preview_text(sections).count("So darling"), 1)
+        self.assertEqual(preview_text(sections).count("Each night"), 1)
 
 
 class FormatLyricsTests(SimpleTestCase):
@@ -76,8 +86,11 @@ class FormatLyricsTests(SimpleTestCase):
         self.assertEqual(text, PILLOW.lstrip("\n"))
         again, errors = parse_lyrics(text)
         self.assertEqual(errors, [])
-        self.assertEqual([(s.type, s.lines, s.is_repeat) for s in again],
-                         [(s.type, s.lines, s.is_repeat) for s in sections])
+        self.assertEqual(shape(again), shape(sections))
+
+    def test_a_verse_after_another_section_in_a_stanza_keeps_its_header(self):
+        text = "[refrain]\nR\n[verse]\nV\n"
+        self.assertEqual(format_lyrics(parse_lyrics(text)[0]), text)
 
     def test_no_sections_is_empty(self):
         self.assertEqual(format_lyrics([]), "")

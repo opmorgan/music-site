@@ -4,8 +4,13 @@ Required environment variables (set them in the systemd unit's
 EnvironmentFile):
     DJANGO_SECRET_KEY      a long random string
     DJANGO_ALLOWED_HOSTS   comma-separated host names, e.g. lyrics.example.com
+    DJANGO_EMAIL_HOST      SMTP server for sign-up and password emails
+    DJANGO_EMAIL_USER      its login
+    DJANGO_EMAIL_PASSWORD  its password
+    DJANGO_EMAIL_FROM      the From address, e.g. lyrics@example.com
 Optional:
     DJANGO_DB_PATH         path to the SQLite file (default: db.sqlite3 in the repo)
+    DJANGO_EMAIL_PORT      default 587 (STARTTLS)
 """
 
 import os
@@ -20,6 +25,13 @@ CSRF_TRUSTED_ORIGINS = [f"https://{h}" for h in ALLOWED_HOSTS]
 
 if "DJANGO_DB_PATH" in os.environ:
     DATABASES["default"]["NAME"] = os.environ["DJANGO_DB_PATH"]
+
+EMAIL_HOST = os.environ["DJANGO_EMAIL_HOST"]
+EMAIL_PORT = int(os.environ.get("DJANGO_EMAIL_PORT", "587"))
+EMAIL_HOST_USER = os.environ["DJANGO_EMAIL_USER"]
+EMAIL_HOST_PASSWORD = os.environ["DJANGO_EMAIL_PASSWORD"]
+EMAIL_USE_TLS = True
+DEFAULT_FROM_EMAIL = SERVER_EMAIL = os.environ["DJANGO_EMAIL_FROM"]
 
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
