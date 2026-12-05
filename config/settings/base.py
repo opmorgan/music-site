@@ -68,6 +68,8 @@ LOGIN_URL = "account_login"
 LOGIN_REDIRECT_URL = "/"
 ACCOUNT_LOGOUT_REDIRECT_URL = "/"
 # Set in dev.py and prod.py: EMAIL_BACKEND and DEFAULT_FROM_EMAIL.
+# Seconds to wait for the mail server, so an outage can't hang a page.
+EMAIL_TIMEOUT = 10
 
 DATABASES = {
     "default": {

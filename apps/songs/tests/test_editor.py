@@ -1,9 +1,11 @@
+import smtplib
 from unittest import mock
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core import mail
-from django.test import TestCase
+from django.core.mail.backends.base import BaseEmailBackend
+from django.test import TestCase, override_settings
 
 from apps.songbooks.models import CollectionItem
 from apps.songs.models import LyricVersion, Section, Song, Visibility
@@ -175,6 +177,13 @@ class CollectionCheckboxTests(EditorTestCase):
         self.assertFalse(CollectionItem.objects.exists())
 
 
+class FailingEmailBackend(BaseEmailBackend):
+    """A mail server that hangs up, as Mailgun does on a wrong password."""
+
+    def send_messages(self, messages):
+        raise smtplib.SMTPServerDisconnected("Connection unexpectedly closed")
+
+
 class SignUpTests(TestCase):
     def test_signing_up_sends_a_confirmation_email(self):
         response = self.client.post("/accounts/signup/", {
@@ -184,6 +193,16 @@ class SignUpTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(len(mail.outbox), 1)
         self.assertIn("new@example.com", mail.outbox[0].to)
+
+    @override_settings(EMAIL_BACKEND="apps.songs.tests.test_editor.FailingEmailBackend")
+    def test_a_mail_server_failure_is_logged_not_a_server_error(self):
+        with self.assertLogs("apps.accounts.adapter", "ERROR") as logs:
+            response = self.client.post("/accounts/signup/", {
+                "email": "unlucky@example.com", "username": "unlucky",
+                "password1": "a long pass phrase", "password2": "a long pass phrase",
+            }, HTTP_HOST="localhost")
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("SMTPServerDisconnected", logs.output[0])
 
     def test_signing_up_with_a_taken_email_does_not_fail(self):
         User.objects.create_user("first", email="taken@example.com", password="a long pass phrase")
