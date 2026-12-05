@@ -185,6 +185,15 @@ class SignUpTests(TestCase):
         self.assertEqual(len(mail.outbox), 1)
         self.assertIn("new@example.com", mail.outbox[0].to)
 
+    def test_signing_up_with_a_taken_email_does_not_fail(self):
+        User.objects.create_user("first", email="taken@example.com", password="a long pass phrase")
+        response = self.client.post("/accounts/signup/", {
+            "email": "taken@example.com", "username": "second",
+            "password1": "a long pass phrase", "password2": "a long pass phrase",
+        }, HTTP_HOST="localhost")
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(User.objects.filter(username="second").exists())
+
     def test_the_site_owner_username_is_reserved(self):
         self.client.post("/accounts/signup/", {
             "email": "x@example.com", "username": settings.SITE_OWNER_USERNAME,

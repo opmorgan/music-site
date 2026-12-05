@@ -11,6 +11,9 @@ class StaffSkipEmailVerificationStage(EmailVerificationStage):
     """
 
     def handle(self):
-        if self.login.user.is_staff:
+        # login.user is None when someone signs up with an address that
+        # already has an account: allauth carries on without saying so.
+        user = self.login.user
+        if user is not None and user.is_staff:
             return None, True
         return super().handle()
