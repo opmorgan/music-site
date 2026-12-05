@@ -203,6 +203,8 @@ class SignUpTests(TestCase):
             }, HTTP_HOST="localhost")
         self.assertEqual(response.status_code, 302)
         self.assertIn("SMTPServerDisconnected", logs.output[0])
+        page = self.client.get(response["Location"], HTTP_HOST="localhost")
+        self.assertContains(page, '<li class="error">There was a problem generating your verification email')
 
     def test_signing_up_with_a_taken_email_does_not_fail(self):
         User.objects.create_user("first", email="taken@example.com", password="a long pass phrase")
