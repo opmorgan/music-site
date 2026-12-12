@@ -1,3 +1,4 @@
+import re
 import smtplib
 from unittest import mock
 
@@ -290,3 +291,32 @@ class SignInTests(TestCase):
         User.objects.create_user("someone", email="someone@example.com", password="a long pass phrase")
         self.assertRedirects(self.sign_in("someone"), "/accounts/confirm-email/", fetch_redirect_response=False)
         self.assertEqual(len(mail.outbox), 1)
+
+
+class PasswordFormTests(TestCase):
+    def test_the_change_password_page_is_a_card_with_the_rules(self):
+        user = User.objects.create_user("alice", password="pw")
+        self.client.force_login(user)
+        page = self.client.get("/accounts/password/change/", HTTP_HOST="localhost")
+        html = page.content.decode()
+        inputs = re.findall(r'<input type="password"[^>]*>', html)
+        self.assertEqual(len(inputs), 3)
+        for tag in inputs:
+            self.assertNotIn("placeholder", tag)
+        self.assertContains(page, '<form class="password-card"')
+        self.assertContains(page, 'data-check="length" data-min-length="8"')
+        self.assertContains(page, 'data-check="numeric"')
+        self.assertContains(page, 'href="/accounts/password/reset/"')  # "Forgot your password?"
+        self.assertContains(page, 'src="/static/js/password.js"')
+
+    def test_a_password_that_breaks_the_rules_is_refused(self):
+        user = User.objects.create_user("alice", password="old pass phrase")
+        self.client.force_login(user)
+        page = self.client.post("/accounts/password/change/", {
+            "oldpassword": "old pass phrase", "password1": "12345678", "password2": "12345678",
+        }, HTTP_HOST="localhost")
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, 'class="errorlist')
+        user.refresh_from_db()
+        self.assertTrue(user.check_password("old pass phrase"))
+

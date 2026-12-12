@@ -6,6 +6,8 @@
   --text-black: #111111;
   --text-light-gray: #777777;
   --text-red: #A11212;
+  /* A tint behind "system" text, such as the password rules. */
+  --background-highlight: rgb(17 17 17 / 0.05);
   --font: "EB Garamond", "Sorts Mill Goudy","Cormorant Garamond", serif;
   --column-width: 500px;
   --gutter: 1rem;
@@ -613,5 +615,51 @@ h2 { font-size: 1.2rem; }
 .account input:focus { outline: none; border-bottom-color: var(--text-black); }
 .account input[type="checkbox"] { accent-color: var(--text-red); }
 .account .errorlist { color: var(--text-red); font-size: 0.85rem; padding-left: 0; list-style: none; }
+
+/* ---------- Password forms (templates/account/password_fields.html) ---------- */
+/* The title (underlined like other account pages' titles), the fields,
+   then a line and the buttons. */
+.password-card__foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--line-gray);
+}
+.password-field { margin-bottom: 1.1rem; }
+.account .password-field label { margin-bottom: 0.3rem; font-size: 1rem; font-weight: 500; color: var(--text-black); }
+.password-field__help { margin: 0.3rem 0 0; font-size: 0.85rem; }
+.password-input { display: flex; border: 1px solid var(--line-gray); }
+.password-input:focus-within { border-color: var(--text-black); }
+.account .password-input input { flex: 1; min-width: 0; border: 0; padding: 0.5rem 0.7rem; }
+.account .password-input__reveal { padding: 0 0.7rem; color: var(--text-light-gray); }
+.account .password-input__reveal:hover,
+.account .password-input__reveal[aria-pressed="true"] { color: var(--text-black); }
+
+/* The rules, as system text. Icons: a cross until the rule is met, then a tick. */
+.password-rules {
+  background: var(--background-highlight);
+  padding: 0.8rem 1rem;
+  margin: -0.4rem 0 1.1rem;
+  font-size: 0.85rem;
+  color: var(--text-light-gray);
+}
+.password-rules ul { list-style: none; margin: 0; padding: 0; }
+.password-rules li { display: flex; gap: 0.6rem; align-items: flex-start; margin: 0.35rem 0; }
+.password-rules__icon { flex: none; margin-top: 0.3rem; display: none; }
+.password-rules li:not(.met) .password-rules__icon--unmet,
+.password-rules li.met .password-rules__icon--met { display: block; }
+.password-rules li.met { color: var(--text-black); }
+.password-meter { display: flex; gap: 0.4rem; margin-bottom: 0.7rem; }
+.password-meter[hidden] { display: none; }
+.password-meter span { flex: 1; height: 3px; background: rgb(17 17 17 / 0.12); }
+.password-meter span.on { background: var(--text-black); }
+
+/* A filled button, for a form's main action. */
+.account .button-primary { color: var(--foreground); background: var(--text-red); padding: 0.4rem 1.1rem; }
+.account .button-primary:hover { text-decoration: none; }
+.account .button-primary:disabled { opacity: 0.35; cursor: default; }
+.account__actions { display: flex; align-items: baseline; gap: 1.5rem; }
+.account__cancel { margin-left: auto; }
 body > footer { flex-direction: column; padding-block: 0.6rem; }
 .footer-account a { color: var(--text-light-gray); }

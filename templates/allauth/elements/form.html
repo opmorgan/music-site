@@ -1,0 +1,14 @@
+{% load allauth %}
+{% comment %}
+allauth's form, with its buttons in a row (.account__actions), so Cancel
+can sit at the far right.
+{% endcomment %}
+<form method="{{ attrs.method }}"
+      {% if attrs.action %}action="{{ attrs.action }}"{% endif %}>
+    {% slot body %}
+    {% endslot %}
+    <div class="account__actions">
+    {% slot actions %}
+    {% endslot %}
+    </div>
+</form>
