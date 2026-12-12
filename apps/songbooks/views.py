@@ -4,13 +4,18 @@ from django.shortcuts import get_object_or_404, render
 from .models import PERSONAL_COLLECTIONS, Collection
 
 
+# How many songs /tags/ shows from each collection.
+PREVIEW_SONGS = 3
+
+
 def collection_list(request):
-    """/tags/: links to every public site collection, like Hugo's taxonomy
-    page, then the user's own collections."""
+    """/tags/ (Collections, in the account menu): every public site
+    collection, then the user's own, each with its first few songs."""
     collections = list(Collection.objects.site())
     if request.user.is_authenticated:
         collections += Collection.objects.personal(request.user).values()
-    return render(request, "songbooks/collection_list.html", {"collections": collections})
+    groups = [{"collection": c, "songs": c.songs_for(request.user)[:PREVIEW_SONGS]} for c in collections]
+    return render(request, "songbooks/collection_list.html", {"groups": groups})
 
 
 def collection_detail(request, slug):

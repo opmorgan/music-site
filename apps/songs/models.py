@@ -82,6 +82,7 @@ class Song(models.Model):
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="songs")
     visibility = models.CharField(max_length=10, choices=Visibility.choices, default=Visibility.PRIVATE)
     license = models.CharField(max_length=100, blank=True, help_text='For example "public domain".')
+    written_by = models.CharField("written by", max_length=200, blank=True)
     default_version = models.ForeignKey(
         "LyricVersion", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
@@ -136,7 +137,7 @@ class LyricVersion(models.Model):
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="lyric_versions")
     label = models.CharField(max_length=200, blank=True)
     source = models.CharField(max_length=500, blank=True, help_text="Where the words came from (often a URL).")
-    performed_by = models.CharField(max_length=200, blank=True)
+    performed_by = models.CharField("as performed by", max_length=200, blank=True)
     added_by = models.CharField(max_length=200, blank=True)
     notes = models.TextField(blank=True)
 

@@ -154,7 +154,7 @@ h2 { font-size: 1.2rem; }
 
 /* The account menu: the username, which opens a list of account links. */
 .account-menu { position: relative; }
-.account-menu summary { cursor: pointer; list-style: none; }
+.account-menu summary { cursor: pointer; list-style: none; font-style: italic; }
 .account-menu summary::-webkit-details-marker { display: none; }
 .account-menu summary:hover,
 .account-menu button:hover {
@@ -500,6 +500,7 @@ input[type="checkbox"]:focus-visible { outline: 1px solid var(--text-black); out
 
 
 /* ---------- Song page: the closed "more" menu ---------- */
+.see-all { margin: 0; font-size: 0.85rem; }
 .private-mark {
   font-size: 0.85rem;
   font-style: italic;
@@ -510,22 +511,33 @@ input[type="checkbox"]:focus-visible { outline: 1px solid var(--text-black); out
   font-size: 0.85rem;
   color: var(--text-light-gray);
 }
-.song-more summary {
+/* The section break that opens it: a section sign on its side between two
+   lines across the column, like a break in an old book. The whole row is
+   clickable. */
+.section-break {
   list-style: none;           /* no triangle */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.9rem;
+  padding: 0.6rem 0;
   cursor: pointer;
-  width: max-content;
-  font-size: 1.2rem;
-  line-height: 1;
 }
-.song-more summary::-webkit-details-marker { display: none; }
-.song-more summary:hover,
-.song-more[open] summary { color: var(--text-black); }
-.song-more__body {
-  margin-top: 0.5rem;
-  padding-top: 0.5rem;
-  border-top: 1px solid var(--line-gray);
-}
+.section-break::-webkit-details-marker { display: none; }
+.section-break__line { flex: 1; border-top: 1px solid var(--line-gray); }
+.section-break__mark { display: inline-block; transform: rotate(90deg); font-size: 1.3rem; line-height: 1; }
+.section-break:hover,
+.song-more[open] .section-break { color: var(--text-black); }
+.section-break:hover .section-break__line,
+.song-more[open] .section-break__line { border-color: var(--text-black); }
+.song-more__body { margin-top: 0.5rem; }
 .song-more__body p { margin: 0 0 0.5rem; }
+.song-more__heading { color: var(--text-light-gray); }
+.song-collections { margin-bottom: 0.8rem; }
+.song-info { margin: 0; }
+.song-info div { margin-bottom: 0.2rem; }
+.song-info dt { display: inline; }
+.song-info dd { display: inline; margin: 0; color: var(--text-black); }
 .song-collections label {
   display: block;
   color: var(--text-black);

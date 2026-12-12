@@ -9,27 +9,36 @@
   {% include "partials/lyrics.html" %}
 </div>
 {% comment %}
-More about the song, closed until opened. Only shown to someone logged in
-with something to do here. (The search index renders pages logged out, so
-none of this is indexed.)
+More about the song, under a section break (like one in an old book), closed
+until it's clicked: the edit link, the user's collections, and what's known
+about the song. (The search index renders pages logged out, and none of this
+is in data-pagefind-body, so none of it is indexed.)
 {% endcomment %}
-{% if can_edit or collections or song.visibility == "private" %}
 <details class="song-more">
-  <summary>⋯</summary>
+  <summary class="section-break">
+    <span class="section-break__line"></span><span class="section-break__mark">§</span><span class="section-break__line"></span>
+  </summary>
   <div class="song-more__body">
     {% if song.visibility == "private" %}<p class="private-mark">{{ song.get_visibility_display|lower }}</p>{% endif %}
     {% if can_edit %}<p><a href="{% if version %}{{ version.get_edit_url }}{% else %}{% url 'song_edit' song.slug %}{% endif %}">edit</a></p>{% endif %}
     {% if collections %}
     <form class="song-collections" method="post" action="{% url 'song_collections' song.slug %}">
       {% csrf_token %}
+      <p class="song-more__heading">collections</p>
       {% for collection, checked in collections %}
       <label><input type="checkbox" name="collection" value="{{ collection.pk }}"{% if checked %} checked{% endif %}> {{ collection.name }}</label>
       {% endfor %}
       <button type="submit">Save</button>
     </form>
     {% endif %}
+    {% if info %}
+    <dl class="song-info">
+      {% for label, value in info %}
+      <div><dt>{{ label }}</dt> <dd>{{ value }}</dd></div>
+      {% endfor %}
+    </dl>
+    {% endif %}
   </div>
 </details>
 <script src="{% static 'js/song_more.js' %}" defer></script>
-{% endif %}
 {% endblock %}

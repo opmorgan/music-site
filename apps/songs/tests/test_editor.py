@@ -85,9 +85,12 @@ class EditSongTests(EditorTestCase):
         self.client.force_login(self.song.owner)
         page = self.get("/songs/pillow/edit/")
         self.assertContains(page, ">\nOld\n</textarea>")
-        self.assertRedirects(self.edit(title="Pillow Song"), "/songs/pillow/", fetch_redirect_response=False)
+        self.assertContains(page, "As performed by")
+        self.assertRedirects(self.edit(title="Pillow Song", written_by="Carl Butler"), "/songs/pillow/",
+                             fetch_redirect_response=False)
         self.song.refresh_from_db()
         self.assertEqual(self.song.title, "Pillow Song")
+        self.assertEqual(self.song.written_by, "Carl Butler")
         self.assertEqual([s.text for s in self.song.sections], ["New"])
 
     def test_a_verse_and_its_refrain_show_as_one_stanza(self):
@@ -146,9 +149,29 @@ class EditSongTests(EditorTestCase):
 
 
 class SongPageTests(EditorTestCase):
-    def test_visitors_see_only_the_title_and_lyrics(self):
-        make_song("pillow")
-        self.assertNotContains(self.get("/songs/pillow/"), "song-more")
+    def test_visitors_see_what_is_known_about_the_song_but_no_edit_link(self):
+        song = make_song("pillow")
+        Song.objects.filter(pk=song.pk).update(written_by="Carl Butler")
+        page = self.get("/songs/pillow/")
+        self.assertContains(page, '<summary class="section-break">')
+        self.assertContains(page, "<dt>written by</dt> <dd>Carl Butler</dd>")
+        self.assertContains(page, "<dt>last modified</dt>")
+        self.assertNotContains(page, "as performed by")  # blank, so left out
+        self.assertNotContains(page, ">edit</a>")
+        self.assertNotContains(page, "song-collections")
+
+    def test_contributed_by_is_added_by_or_else_the_owner(self):
+        song = make_song("pillow")  # owned by "tester"
+        self.assertContains(self.get("/songs/pillow/"), "<dt>contributed by</dt> <dd>tester</dd>")
+        LyricVersion.objects.filter(pk=song.default_version_id).update(added_by="Owen", performed_by="Kitty Wells")
+        page = self.get("/songs/pillow/")
+        self.assertContains(page, "<dt>contributed by</dt> <dd>Owen</dd>")
+        self.assertContains(page, "<dt>as performed by</dt> <dd>Kitty Wells</dd>")
+
+    def test_private_songs_show_their_owner_in_lists(self):
+        song = make_song("secret", visibility=Visibility.PRIVATE)
+        self.client.force_login(song.owner)
+        self.assertContains(self.get("/songs/"), '<span class="private-mark">(tester)</span>')
 
     def test_the_owner_sees_an_edit_link_in_the_closed_menu(self):
         song = make_song("pillow")
@@ -212,7 +235,7 @@ class CollectionCheckboxTests(EditorTestCase):
         self.assertEqual(list(CollectionItem.objects.filter(song=song).values_list("collection", flat=True)),
                          [learn.pk])
 
-    def test_only_staff_change_the_featured_songs(self):
+    def test_only_superusers_change_the_featured_songs(self):
         make_song("pillow")
         featured = make_featured()
         self.client.force_login(self.alice)
@@ -221,6 +244,9 @@ class CollectionCheckboxTests(EditorTestCase):
         self.assertFalse(featured.items.exists())
 
         self.alice.is_staff = True
+        self.alice.save()
+        self.assertNotContains(self.get("/songs/pillow/"), f'value="{featured.pk}"')
+        self.alice.is_superuser = True
         self.alice.save()
         self.assertContains(self.get("/songs/pillow/"), f'value="{featured.pk}"')
         self.post("/songs/pillow/collections/", {"collection": [featured.pk]})

@@ -38,6 +38,15 @@ class PageTests(TestCase):
         positions = [page.index(h) for h in ("Featured songs", 'href="/songs/">All songs', "Another Song")]
         self.assertEqual(positions, sorted(positions))
         self.assertNotIn("Browse", page)
+        self.assertNotIn("see all", page)  # two songs, so all are shown
+
+    def test_groups_show_five_songs_then_see_all(self):
+        for i in range(6):
+            make_song(f"song-{i}", f"Song {i}")
+        page = self.client.get("/").content.decode()
+        all_songs = page[page.index('All songs</a>'):]
+        self.assertEqual(all_songs.count('class="song-preview"'), 5)
+        self.assertIn('<a href="/songs/">see all</a>', all_songs)
         self.assertNotIn("Songs to learn", page)
         self.assertIn("<title>Lyrics</title>", page)
 
@@ -45,8 +54,11 @@ class PageTests(TestCase):
         self.client.force_login(self.alice)
         Collection.objects.personal(self.alice)["learn"].songs.add(make_song("mine", "My Song"))
         page = self.client.get("/").content.decode()
-        positions = [page.index(h) for h in ("Featured songs", "All songs", "Songs to learn")]
-        self.assertGreater(page.rindex("My Song"), page.index("Songs to learn"))
+        Collection.objects.personal(self.alice)["call"].songs.add(make_song("calling", "Calling Song"))
+        page = self.client.get("/").content.decode()
+        positions = [page.index(h) for h in ("Featured songs", "Songs to call", "Songs to learn", 'All songs</a>')]
+        self.assertEqual(positions, sorted(positions))
+        self.assertGreater(page.index("My Song"), page.index("Songs to learn"))
         self.assertEqual(positions, sorted(positions))
         self.assertNotIn("Songs to review", page)  # empty
 
@@ -61,6 +73,19 @@ class PageTests(TestCase):
         self.assertContains(self.client.get("/tags/learn/"), "My Song")
         self.assertContains(self.client.get("/tags/"), 'href="/tags/learn/"')
 
+    def test_collections_page_previews_each_collection(self):
+        learn = Collection.objects.personal(self.alice)["learn"]
+        for i in range(5):
+            learn.songs.add(make_song(f"song-{i}", f"Song {i}"))
+        self.client.force_login(self.alice)
+        page = self.client.get("/tags/").content.decode()
+        positions = [page.index(h) for h in ("Featured songs", "Songs to call", "Songs to review", "Songs to learn")]
+        self.assertEqual(positions, sorted(positions))
+        self.assertIn("Song 2", page)
+        self.assertNotIn("Song 3", page)  # only the first three
+        self.assertIn('<a href="/tags/learn/">see all</a>', page)
+        self.assertEqual(self.client.get("/tags/call/").status_code, 200)
+
     def test_the_menu_for_visitors_and_for_users(self):
         page = self.client.get("/songs/")
         self.assertContains(page, 'href="/accounts/login/?next=/songs/">Sign In</a>')
@@ -70,6 +95,7 @@ class PageTests(TestCase):
         self.assertContains(page, 'href="/tags/learn/"')
         self.assertContains(page, "<summary>alice</summary>")
         self.assertContains(page, 'action="/accounts/logout/"')
+        self.assertContains(page, '<a href="/tags/">Collections</a>')
         self.assertNotContains(page, "Sign In")
 
     def test_song_page(self):

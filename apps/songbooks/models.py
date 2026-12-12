@@ -5,12 +5,14 @@ from django.urls import reverse
 
 from apps.songs.models import LyricVersion, Song, Visibility, site_owner_id
 
-# Every user's own collections, by slug, with the names they start with.
+# Every user's own collections, by slug, with the names they start with, in
+# the order the home page and the Collections page show them.
 # They're made the first time they're needed (CollectionQuerySet.personal),
 # and shown at /tags/<slug>/ to their owner.
 PERSONAL_COLLECTIONS = {
-    "learn": "Songs to learn",
+    "call": "Songs to call",
     "review": "Songs to review",
+    "learn": "Songs to learn",
 }
 
 
@@ -28,11 +30,12 @@ class CollectionQuerySet(models.QuerySet):
         }
 
     def editable_by(self, user):
-        """The collections user can add songs to (see apps.songs.models.can_edit)."""
+        """The collections user can add songs to: their own, and for
+        superusers, the site's (such as featured)."""
         if not user.is_authenticated:
             return self.none()
         mine = Q(owner=user)
-        if user.is_staff:
+        if user.is_superuser:
             mine |= Q(owner_id=site_owner_id())
         return self.filter(mine)
 

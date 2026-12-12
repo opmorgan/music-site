@@ -47,6 +47,7 @@
         <details>
           <summary>{{ user.username }}</summary>
           <ul>
+            <li><a href="{% url 'collection_list' %}">Collections</a></li>
             <li><a href="{% url 'account_email' %}">{% trans "Change Email" %}</a></li>
             <li><a href="{% url 'account_change_password' %}">{% trans "Change Password" %}</a></li>
             <li>

@@ -110,13 +110,14 @@ def unique_slug(title):
 class EditorForm(forms.Form):
     """The site's song editor (not the admin): one version's words.
 
-    The song's own fields (title, visibility) are there only for someone who
+    The song's own fields (title, visibility, written by) are there only for someone who
     can edit the song. A new song is owned by its author, and so is its
     first version.
     """
 
     title = Song._meta.get_field("title").formfield()
     visibility = forms.ChoiceField(choices=Song._meta.get_field("visibility").choices, widget=forms.RadioSelect)
+    written_by = Song._meta.get_field("written_by").formfield()
     lyrics = LyricsField()
     source = _version_field("source")
     performed_by = _version_field("performed_by")
@@ -126,7 +127,7 @@ class EditorForm(forms.Form):
         self.song, self.version = song, version
         initial = {"visibility": Song._meta.get_field("visibility").default}
         if song:
-            initial.update(title=song.title, visibility=song.visibility)
+            initial.update(title=song.title, visibility=song.visibility, written_by=song.written_by)
         if version:
             initial.update({f: getattr(version, f) for f in ["source", "performed_by", "notes"]})
             initial["lyrics"] = format_lyrics(version.sections.all())
@@ -135,10 +136,11 @@ class EditorForm(forms.Form):
         self.fields["lyrics"].help_text = ""
         self.fields["notes"].widget.attrs["rows"] = 2
         if not can_edit_song:
-            del self.fields["title"], self.fields["visibility"]
+            del self.fields["title"], self.fields["visibility"], self.fields["written_by"]
 
     def detail_fields(self):
-        return [self["source"], self["performed_by"], self["notes"]]
+        song_fields = [self["written_by"]] if "written_by" in self.fields else []
+        return [*song_fields, self["source"], self["performed_by"], self["notes"]]
 
     @property
     def error_lines(self):
@@ -150,7 +152,7 @@ class EditorForm(forms.Form):
         data = self.cleaned_data
         song = self.song or Song(owner=user, slug=unique_slug(data["title"]))
         if "title" in data:
-            song.title, song.visibility = data["title"], data["visibility"]
+            song.title, song.visibility, song.written_by = data["title"], data["visibility"], data["written_by"]
         song.save()  # also bumps the song's "last updated" date
         version = self.version or LyricVersion(song=song, owner=user)
         for name in ["source", "performed_by", "notes"]:

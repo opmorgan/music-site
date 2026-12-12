@@ -7,6 +7,7 @@
   {% for song in group.songs %}
   {% include "partials/song_preview.html" %}
   {% endfor %}
+  {% if group.more %}<p class="see-all"><a href="{{ group.url }}">see all</a></p>{% endif %}
 </section>
 {% endfor %}
 {% endblock %}
