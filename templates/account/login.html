@@ -1,0 +1,24 @@
+{% extends "account/base_entrance.html" %}
+{% load i18n static allauth %}
+{% comment %}
+allauth's Sign In page, laid out like the password pages (see
+card_fields.html). The wording is allauth's.
+{% endcomment %}
+{% block head_title %}{% trans "Sign In" %}{% endblock head_title %}
+{% block content %}
+<form class="password-card" method="post" action="{% url 'account_login' %}">
+  <h1>{% trans "Sign In" %}</h1>
+  {% setvar link %}<a href="{{ signup_url }}">{% endsetvar %}
+  {% setvar end_link %}</a>{% endsetvar %}
+  <p>{% blocktranslate %}If you have not created an account yet, then please {{ link }}sign up{{ end_link }} first.{% endblocktranslate %}</p>
+  <div class="password-card__body">
+    {% csrf_token %}
+    {{ redirect_field }}
+    {% include "account/card_fields.html" %}
+  </div>
+  <div class="password-card__foot">
+    <button type="submit" class="button-primary">{% trans "Sign In" %}</button>
+  </div>
+</form>
+<script src="{% static 'js/password.js' %}" defer></script>
+{% endblock content %}

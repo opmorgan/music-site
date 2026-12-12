@@ -1,9 +1,12 @@
+from allauth.account.models import EmailAddress
+from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, TestCase
 
+from apps.songbooks.models import Collection
 from apps.songs.models import Visibility
 from apps.songs.templatetags.lyrics import truncate_at_word
 
-from .helpers import make_site_collections, make_song
+from .helpers import make_featured, make_song
 
 
 class TruncateAtWordTests(SimpleTestCase):
@@ -23,16 +26,51 @@ class TruncateAtWordTests(SimpleTestCase):
 class PageTests(TestCase):
     @classmethod
     def setUpTestData(cls):
-        make_site_collections([make_song("pillow", "Send Me the Pillow")])
+        make_featured([make_song("pillow", "Send Me the Pillow")])
+        cls.alice = get_user_model().objects.create_user("alice")
 
     def setUp(self):
         self.client.defaults["HTTP_HOST"] = "localhost"
 
-    def test_home_shows_the_three_groups_in_order(self):
+    def test_visitors_see_the_featured_songs_then_all_songs(self):
+        make_song("other", "Another Song")
         page = self.client.get("/").content.decode()
-        positions = [page.index(h) for h in ("Featured songs", "Songs to learn", "Songs to review")]
+        positions = [page.index(h) for h in ("Featured songs", 'href="/songs/">All songs', "Another Song")]
         self.assertEqual(positions, sorted(positions))
+        self.assertNotIn("Browse", page)
+        self.assertNotIn("Songs to learn", page)
         self.assertIn("<title>Lyrics</title>", page)
+
+    def test_users_also_see_their_own_lists_with_songs_in_them(self):
+        self.client.force_login(self.alice)
+        Collection.objects.personal(self.alice)["learn"].songs.add(make_song("mine", "My Song"))
+        page = self.client.get("/").content.decode()
+        positions = [page.index(h) for h in ("Featured songs", "All songs", "Songs to learn")]
+        self.assertGreater(page.rindex("My Song"), page.index("Songs to learn"))
+        self.assertEqual(positions, sorted(positions))
+        self.assertNotIn("Songs to review", page)  # empty
+
+    def test_learn_and_review_are_each_users_own(self):
+        Collection.objects.personal(self.alice)["learn"].songs.add(make_song("mine", "My Song"))
+        self.assertRedirects(self.client.get("/tags/learn/"), "/accounts/login/?next=/tags/learn/",
+                             fetch_redirect_response=False)
+        bob = get_user_model().objects.create_user("bob")
+        self.client.force_login(bob)
+        self.assertNotContains(self.client.get("/tags/learn/"), "My Song")
+        self.client.force_login(self.alice)
+        self.assertContains(self.client.get("/tags/learn/"), "My Song")
+        self.assertContains(self.client.get("/tags/"), 'href="/tags/learn/"')
+
+    def test_the_menu_for_visitors_and_for_users(self):
+        page = self.client.get("/songs/")
+        self.assertContains(page, 'href="/accounts/login/?next=/songs/">Sign In</a>')
+        self.assertNotContains(page, 'href="/tags/learn/"')
+        self.client.force_login(self.alice)
+        page = self.client.get("/songs/")
+        self.assertContains(page, 'href="/tags/learn/"')
+        self.assertContains(page, "<summary>alice</summary>")
+        self.assertContains(page, 'action="/accounts/logout/"')
+        self.assertNotContains(page, "Sign In")
 
     def test_song_page(self):
         make_song("test-song", "Test Song", [
@@ -44,10 +82,9 @@ class PageTests(TestCase):
         self.assertContains(response, '<div class="lyrics-block chorus">', count=1)
         self.assertContains(response, '<div class="lyrics-block chorus repeat" data-pagefind-ignore>', count=1)
         self.assertContains(response, '<div class="lyrics-block refrain">', count=1)
-        # Browse is the menu ancestor of a song page.
-        self.assertContains(response, 'aria-current="true" class="ancestor" href="/songs/"')
 
     def test_menu_item_is_active_on_its_own_page(self):
+        self.client.force_login(self.alice)
         response = self.client.get("/tags/learn/")
         self.assertContains(response, 'aria-current="page" class="active" href="/tags/learn/"')
 
@@ -60,5 +97,24 @@ class PageTests(TestCase):
         self.assertEqual(self.client.get("/songs/no-such-song/").status_code, 404)
         self.assertEqual(self.client.get("/tags/no-such-tag/").status_code, 404)
 
-    def test_footer_shows_last_updated(self):
-        self.assertContains(self.client.get("/songs/"), "<p>Last updated ")
+    def test_the_sign_in_page_is_a_card_without_placeholders(self):
+        page = self.client.get("/accounts/login/")
+        self.assertContains(page, '<form class="password-card"')
+        self.assertContains(page, '<label for="id_login">Username or email</label>')
+        self.assertContains(page, 'class="password-field password-field--checkbox"')
+        self.assertContains(page, 'href="/accounts/signup/"')
+        self.assertContains(page, 'href="/accounts/password/reset/"')
+        self.assertNotContains(page, 'placeholder="Username')
+
+    def test_signing_in(self):
+        carol = get_user_model().objects.create_user("carol", "carol@example.com", "a long pass phrase")
+        EmailAddress.objects.create(user=carol, email=carol.email, verified=True, primary=True)
+        response = self.client.post("/accounts/login/", {"login": "carol", "password": "a long pass phrase"})
+        self.assertEqual(response.status_code, 302)
+        self.assertContains(self.client.get("/songs/"), "<summary>carol</summary>")
+
+    def test_footer_shows_only_last_updated(self):
+        self.client.force_login(self.alice)
+        footer = self.client.get("/songs/").content.decode().split("<footer>")[1]
+        self.assertIn("<p>Last updated ", footer)
+        self.assertNotIn("alice", footer)

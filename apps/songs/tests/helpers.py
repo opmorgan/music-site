@@ -18,12 +18,10 @@ def make_song(slug, title=None, sections=(("verse", "A line"),), visibility=Visi
     return song
 
 
-def make_site_collections(songs=()):
-    """The site's featured, learn and review collections, each holding songs."""
+def make_featured(songs=()):
+    """The site's featured collection, holding songs."""
     owner, _ = get_user_model().objects.get_or_create(username=settings.SITE_OWNER_USERNAME)
-    collections = []
-    for slug, name in (("featured", "Featured songs"), ("learn", "Songs to learn"), ("review", "Songs to review")):
-        collection = Collection.objects.create(owner=owner, slug=slug, name=name, visibility=Visibility.PUBLIC)
-        collection.songs.set(songs)
-        collections.append(collection)
-    return collections
+    collection = Collection.objects.create(owner=owner, slug="featured", name="Featured songs",
+                                           visibility=Visibility.PUBLIC)
+    collection.songs.set(songs)
+    return collection

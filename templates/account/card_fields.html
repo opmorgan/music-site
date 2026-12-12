@@ -1,22 +1,32 @@
 {% comment %}
-The fields of a password form (apps/accounts/forms.py), inside a
-.password-card. Each field has a show/hide button, which
-static/js/password.js reveals; the new password is followed by the rules
-password.js checks as you type. Each starts with a cross.
+The fields of an account form (apps/accounts/forms.py), inside a
+.password-card: each in a box under its label, or a checkbox before it.
+Password fields have a show/hide button, which static/js/password.js
+reveals; a new password is followed by the rules password.js checks as you
+type. Each starts with a cross.
 {% endcomment %}
 {{ form.non_field_errors }}
 {% for field in form %}
+{% if field.widget_type == "checkbox" %}
+<div class="password-field password-field--checkbox">
+  {{ field }}<label for="{{ field.id_for_label }}">{{ field.label }}</label>
+  {{ field.errors }}
+</div>
+{% else %}
 <div class="password-field">
   <label for="{{ field.id_for_label }}">{{ field.label }}</label>
   <div class="password-input">
     {{ field }}
+    {% if field.widget_type == "password" %}
     <button type="button" class="password-input__reveal" aria-label="show password" aria-pressed="false" hidden>
       <svg width="20" height="14" viewBox="0 0 20 14" stroke="currentColor" stroke-width="1.3" fill="none" aria-hidden="true"><path d="M1 7s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><circle cx="10" cy="7" r="2.6"/></svg>
     </button>
+    {% endif %}
   </div>
   {% if field.name != "password1" and field.help_text %}<p class="password-field__help">{{ field.help_text|safe }}</p>{% endif %}
   {{ field.errors }}
 </div>
+{% endif %}
 {% if field.name == "password1" %}
 <div class="password-rules">
   <div class="password-meter" aria-hidden="true" hidden>{% for rule in form.password_rules %}<span></span>{% endfor %}</div>

@@ -1,5 +1,5 @@
-"""allauth's password forms, as this site shows them (see ACCOUNT_FORMS and
-templates/account/password_fields.html)."""
+"""allauth's sign-in and password forms, as this site shows them (see
+ACCOUNT_FORMS and templates/account/card_fields.html)."""
 
 from allauth.account import forms
 from django.contrib.auth.password_validation import (
@@ -9,14 +9,18 @@ from django.contrib.auth.password_validation import (
 )
 
 
-class PasswordCardForm:
-    """No placeholders (allauth's repeat the labels), and the password
-    rules for the template's rules box."""
+class CardForm:
+    """No placeholders: a field's placeholder, if it has one, becomes its
+    label (allauth's either repeat the label or say more, such as "Username
+    or email" for the field labelled "Login"). And the password rules, for
+    the template's rules box."""
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         for field in self.fields.values():
-            field.widget.attrs.pop("placeholder", None)
+            placeholder = field.widget.attrs.pop("placeholder", None)
+            if placeholder:
+                field.label = placeholder
 
     def password_rules(self):
         """The rules in AUTH_PASSWORD_VALIDATORS that static/js/password.js
@@ -31,13 +35,17 @@ class PasswordCardForm:
         return rules
 
 
-class ChangePasswordForm(PasswordCardForm, forms.ChangePasswordForm):
+class LoginForm(CardForm, forms.LoginForm):
     pass
 
 
-class SetPasswordForm(PasswordCardForm, forms.SetPasswordForm):
+class ChangePasswordForm(CardForm, forms.ChangePasswordForm):
     pass
 
 
-class ResetPasswordKeyForm(PasswordCardForm, forms.ResetPasswordKeyForm):
+class SetPasswordForm(CardForm, forms.SetPasswordForm):
+    pass
+
+
+class ResetPasswordKeyForm(CardForm, forms.ResetPasswordKeyForm):
     pass

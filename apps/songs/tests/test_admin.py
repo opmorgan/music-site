@@ -7,7 +7,7 @@ from django.test import TestCase
 from apps.songbooks.models import Collection
 from apps.songs.models import Song
 
-from .helpers import make_site_collections, make_song
+from .helpers import make_featured, make_song
 
 LYRICS = "[verse]\nFirst line\nSecond line\n\n[chorus]\nThe chorus\n\n[verse]\nThird line\n\n[chorus]\n"
 LONG_AGO = datetime.datetime(2000, 1, 1, tzinfo=datetime.timezone.utc)
@@ -78,13 +78,13 @@ class SongAdminTests(TestCase):
         self.assertGreater(song.updated_at, LONG_AGO)
 
     def test_add_a_song_to_a_collection_from_its_page(self):
-        learn = make_site_collections()[1]
+        featured = make_featured()
         response = self.post_song("/admin/songs/song/add/", **{
-            "collection_items-TOTAL_FORMS": "1", "collection_items-0-collection": learn.pk,
+            "collection_items-TOTAL_FORMS": "1", "collection_items-0-collection": featured.pk,
             "collection_items-0-order": "0",
         })
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(list(Collection.objects.get(slug="learn").songs.values_list("slug", flat=True)),
+        self.assertEqual(list(Collection.objects.get(slug="featured").songs.values_list("slug", flat=True)),
                          ["new-song"])
 
     def test_deleting_a_song_rebuilds_search(self):
@@ -113,6 +113,6 @@ class SongAdminTests(TestCase):
         self.build_index.assert_called_once()
 
     def test_song_and_collection_lists_load(self):
-        make_site_collections([make_song("pillow")])
+        make_featured([make_song("pillow")])
         for url in ("/admin/songs/song/", "/admin/songbooks/collection/", "/admin/songs/lyricversion/"):
             self.assertEqual(self.client.get(url).status_code, 200, url)

@@ -2,6 +2,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from apps.songbooks.models import Collection, CollectionItem
@@ -11,21 +12,22 @@ from .models import Song, can_edit, can_edit_lyrics
 from .search import rebuild_after_commit
 from .song_format import stanzas
 
-# The home page groups, in order: (heading, collection slug).
-HOME_GROUPS = [
-    ("Featured songs", "featured"),
-    ("Songs to learn", "learn"),
-    ("Songs to review", "review"),
-]
-
-
 def home(request):
-    collections = {c.slug: c for c in Collection.objects.site().filter(slug__in=[s for _, s in HOME_GROUPS])}
-    groups = [
-        {"heading": heading, "collection": collections[slug], "songs": collections[slug].public_songs(request.user)}
-        for heading, slug in HOME_GROUPS
-        if slug in collections
-    ]
+    """The site's featured songs, all songs, then the user's own collections
+    (learn, review) that have songs in them."""
+    groups = []
+    featured = Collection.objects.site().filter(slug="featured").first()
+    if featured:
+        groups.append({"heading": featured.name, "url": featured.get_absolute_url(),
+                       "songs": featured.songs_for(request.user)})
+    # The heading is song_list's (templates/songs/song_list.html).
+    groups.append({"heading": "All songs", "url": reverse("song_list"),
+                   "songs": Song.objects.visible_to(request.user).with_lyrics(request.user)})
+    if request.user.is_authenticated:
+        for collection in Collection.objects.personal(request.user).values():
+            songs = list(collection.songs_for(request.user))
+            if songs:
+                groups.append({"heading": collection.name, "url": collection.get_absolute_url(), "songs": songs})
     return render(request, "home.html", {"groups": groups})
 
 
@@ -43,6 +45,8 @@ def _song_and_version(request, slug, version_id):
 
 def song_detail(request, slug, version_id=None):
     song, version = _song_and_version(request, slug, version_id)
+    if request.user.is_authenticated:
+        Collection.objects.personal(request.user)  # so their checkboxes are there
     collections = Collection.objects.editable_by(request.user)
     in_collections = set(song.collection_items.filter(collection__in=collections).values_list("collection", flat=True))
     return render(request, "songs/song_detail.html", {

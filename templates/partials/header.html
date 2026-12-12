@@ -1,4 +1,4 @@
-{% load static %}<div class="navbar">
+{% load i18n static %}<div class="navbar">
   <a class="navbar__logo" href="{% url 'home' %}">{{ site_title }}</a>
   <div class="nav-search">
     {% comment %}
@@ -38,6 +38,29 @@
         <a{% if item.state == "active" %} aria-current="page" class="active"{% elif item.state == "ancestor" %} aria-current="true" class="ancestor"{% endif %} href="{{ item.url }}">{{ item.name }}</a>
       </li>
       {% endfor %}
+      {% comment %}
+      The account links use allauth's own wording. The account menu opens
+      without JavaScript (like the song page's "more" menu).
+      {% endcomment %}
+      {% if user.is_authenticated %}
+      <li class="account-menu">
+        <details>
+          <summary>{{ user.username }}</summary>
+          <ul>
+            <li><a href="{% url 'account_email' %}">{% trans "Change Email" %}</a></li>
+            <li><a href="{% url 'account_change_password' %}">{% trans "Change Password" %}</a></li>
+            <li>
+              <form method="post" action="{% url 'account_logout' %}">
+                {% csrf_token %}
+                <button type="submit">{% trans "Sign Out" %}</button>
+              </form>
+            </li>
+          </ul>
+        </details>
+      </li>
+      {% else %}
+      <li><a href="{% url 'account_login' %}{% if not request.path|slice:':10' == '/accounts/' %}?next={{ request.get_full_path|urlencode }}{% endif %}">{% trans "Sign In" %}</a></li>
+      {% endif %}
     </ul>
   </nav>
 </div>

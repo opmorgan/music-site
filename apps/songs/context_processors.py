@@ -11,7 +11,9 @@ from .search import private_index_dir
 def site(request):
     """The site title, the main menu and the footer's "Last updated" date."""
     menu = []
-    for name, url_name, args in settings.MAIN_MENU:
+    for name, url_name, args, signed_in_only in settings.MAIN_MENU:
+        if signed_in_only and not request.user.is_authenticated:
+            continue
         url = reverse(url_name, args=args)
         # Like Hugo: "active" on the item's own page, "ancestor" on pages below it
         # (for example, Browse on a song page).

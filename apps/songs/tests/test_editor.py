@@ -8,10 +8,10 @@ from django.core import mail
 from django.core.mail.backends.base import BaseEmailBackend
 from django.test import TestCase, override_settings
 
-from apps.songbooks.models import CollectionItem
+from apps.songbooks.models import Collection, CollectionItem
 from apps.songs.models import LyricVersion, Section, Song, Visibility
 
-from .helpers import make_site_collections, make_song
+from .helpers import make_featured, make_song
 
 User = get_user_model()
 
@@ -194,13 +194,12 @@ class DisplayTitleTests(EditorTestCase):
 
 
 class CollectionCheckboxTests(EditorTestCase):
-    def test_staff_put_songs_in_the_site_collections(self):
+    def test_users_put_songs_in_their_own_lists(self):
         song = make_song("pillow")
-        featured, learn, review = make_site_collections()
-        self.alice.is_staff = True
-        self.alice.save()
         self.client.force_login(self.alice)
-        page = self.get("/songs/pillow/")
+        page = self.get("/songs/pillow/")  # makes alice's lists
+        mine = Collection.objects.personal(self.alice)
+        learn, review = mine["learn"], mine["review"]
         self.assertContains(page, f'value="{learn.pk}"')
 
         response = self.post("/songs/pillow/collections/", {"collection": [learn.pk, review.pk]},
@@ -213,13 +212,19 @@ class CollectionCheckboxTests(EditorTestCase):
         self.assertEqual(list(CollectionItem.objects.filter(song=song).values_list("collection", flat=True)),
                          [learn.pk])
 
-    def test_other_users_cannot_change_the_site_collections(self):
+    def test_only_staff_change_the_featured_songs(self):
         make_song("pillow")
-        make_site_collections()
+        featured = make_featured()
         self.client.force_login(self.alice)
-        self.assertNotContains(self.get("/songs/pillow/"), "song-collections")
-        self.post("/songs/pillow/collections/", {"collection": ["1", "2", "3"]})
-        self.assertFalse(CollectionItem.objects.exists())
+        self.assertNotContains(self.get("/songs/pillow/"), f'value="{featured.pk}"')
+        self.post("/songs/pillow/collections/", {"collection": [featured.pk]})
+        self.assertFalse(featured.items.exists())
+
+        self.alice.is_staff = True
+        self.alice.save()
+        self.assertContains(self.get("/songs/pillow/"), f'value="{featured.pk}"')
+        self.post("/songs/pillow/collections/", {"collection": [featured.pk]})
+        self.assertTrue(featured.items.exists())
 
 
 class FailingEmailBackend(BaseEmailBackend):

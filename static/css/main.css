@@ -151,6 +151,38 @@ h2 { font-size: 1.2rem; }
   text-underline-offset: 2px;
   text-decoration-thickness: 2px;}
 .navbar nav a.active { color: var(--text-black); }
+
+/* The account menu: the username, which opens a list of account links. */
+.account-menu { position: relative; }
+.account-menu summary { cursor: pointer; list-style: none; }
+.account-menu summary::-webkit-details-marker { display: none; }
+.account-menu summary:hover,
+.account-menu button:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-thickness: 2px;
+}
+.navbar .account-menu ul {
+  position: absolute;
+  top: calc(100% + 0.6rem);
+  right: 0;
+  z-index: 10;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.6rem 1rem;
+  white-space: nowrap;
+  background: var(--background-accent);
+  border: 1px solid var(--line-gray);
+}
+.account-menu form { margin: 0; }
+.account-menu button {
+  font: inherit;
+  color: var(--text-black);
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
 /* Hamburger: hidden on desktop */
 #menu-toggle { display: none; }
 .menu-button-container { display: none; }
@@ -277,6 +309,12 @@ h2 { font-size: 1.2rem; }
   #menu-toggle:checked ~ nav { display: block; }
   .navbar nav ul { flex-direction: column; gap: 0; }
   .navbar nav a { display: block; padding: 0.8rem 1rem; text-align: right; }
+  /* In the menu, the account links open in place, under the username. */
+  .account-menu summary,
+  .account-menu button { display: block; box-sizing: border-box; width: 100%; padding: 0.8rem 1rem; text-align: right; }
+  .navbar .account-menu ul { position: static; padding: 0; gap: 0; border: 0; }
+  .navbar .account-menu ul a,
+  .account-menu button { padding-right: 2rem; }
 }
 
 
@@ -405,6 +443,28 @@ h2 { font-size: 1.2rem; }
   font-display: swap;
   src: url("/fonts/CormorantGaramond/CormorantGaramond-SemiBold.ttf") format("truetype");
 } */
+
+/* ---------- Checkboxes: a square, checked with a white tick on the theme red ---------- */
+input[type="checkbox"] {
+  appearance: none;
+  flex: none;
+  width: 1.05em;
+  height: 1.05em;
+  margin: 0 0.4em 0 0;
+  vertical-align: -0.15em;
+  border: 1px solid var(--line-gray);
+  border-radius: 0;
+  background: var(--background);
+  cursor: pointer;
+}
+input[type="checkbox"]:checked {
+  /* A white tick on the red. */
+  background: center / 80% no-repeat
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='square'%3E%3Cpath d='M2 6.5l2.6 2.6L10 3.2'/%3E%3C/svg%3E"),
+    rgb(161 18 18 / 0.62);
+  border-color: var(--text-red);
+}
+input[type="checkbox"]:focus-visible { outline: 1px solid var(--text-black); outline-offset: 2px; }
 
 /* ---------- Buttons that look like links ---------- */
 .editor__actions button,
@@ -614,9 +674,8 @@ h2 { font-size: 1.2rem; }
   padding: 0.1rem 0;
 }
 .account input:focus { outline: none; border-bottom-color: var(--text-black); }
-.account input[type="checkbox"] { accent-color: var(--text-red); }
 
-/* ---------- Password forms (templates/account/password_fields.html) ---------- */
+/* ---------- Sign-in and password forms (templates/account/card_fields.html) ---------- */
 /* The title (underlined like other account pages' titles), the fields,
    then a line and the buttons. */
 .password-card__foot {
@@ -628,6 +687,8 @@ h2 { font-size: 1.2rem; }
 }
 .password-field { margin-bottom: 1.1rem; }
 .account .password-field label { margin-bottom: 0.3rem; font-size: 1rem; font-weight: 500; color: var(--text-black); }
+.password-field--checkbox { display: flex; align-items: center; }
+.account .password-field--checkbox label { margin: 0; }
 .password-field__help { margin: 0.3rem 0 0; font-size: 0.85rem; }
 .password-input { display: flex; border: 1px solid var(--line-gray); }
 .password-input:focus-within { border-color: var(--text-black); }
@@ -662,7 +723,4 @@ h2 { font-size: 1.2rem; }
 .account__actions { display: flex; align-items: baseline; gap: 1.5rem; }
 .account__cancel { margin-left: auto; }
 .account .errorlist { color: var(--text-red); font-size: 0.85rem; padding-left: 0; list-style: none; }
-/* "Last updated" at the left edge of the main column, the account links at its right. */
-.footer-row { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; width: 100%; text-align: left; }
-.footer-account { margin-left: auto; text-align: right; }
-.footer-account a { color: var(--text-light-gray); }
+.footer-row { display: flex; justify-content: center; width: 100%; }

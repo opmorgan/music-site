@@ -64,8 +64,9 @@ ACCOUNT_EMAIL_VERIFICATION = "mandatory"
 # ...except staff, who may have no email address (apps/accounts/adapter.py).
 ACCOUNT_ADAPTER = "apps.accounts.adapter.AccountAdapter"
 ACCOUNT_LOGIN_ON_EMAIL_CONFIRMATION = True
-# The password forms (templates/account/password_fields.html).
+# The account forms laid out as cards (templates/account/card_fields.html).
 ACCOUNT_FORMS = {
+    "login": "apps.accounts.forms.LoginForm",
     "change_password": "apps.accounts.forms.ChangePasswordForm",
     "set_password": "apps.accounts.forms.SetPasswordForm",
     "reset_password_from_key": "apps.accounts.forms.ResetPasswordKeyForm",
@@ -113,11 +114,11 @@ WHITENOISE_ROOT = BASE_DIR / "site_root"
 
 SITE_TITLE = "Lyrics"
 
-# Main menu: (name, URL name, URL args).
+# Main menu: (name, URL name, URL args, shown only when signed in). After
+# it, the header adds Sign In, or the signed-in user's account menu.
 MAIN_MENU = [
-    ("Browse", "song_list", []),
-    ("Learn", "collection_detail", ["learn"]),
-    ("Review", "collection_detail", ["review"]),
+    ("Learn", "collection_detail", ["learn"], True),
+    ("Review", "collection_detail", ["review"], True),
 ]
 
 # Search index (not in git), served at /pagefind/. Rebuilt after every

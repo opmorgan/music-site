@@ -1,4 +1,4 @@
-// The password forms (templates/account/password_fields.html).
+// The sign-in and password forms (templates/account/card_fields.html).
 //
 // Shows the show/hide buttons, and checks the new password against the
 // rules listed under it as you type: each is marked met or not, the bars
