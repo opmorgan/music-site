@@ -512,25 +512,51 @@ input[type="checkbox"]:focus-visible { outline: 1px solid var(--text-black); out
   color: var(--text-light-gray);
 }
 /* The section break that opens it: a section sign on its side between two
-   lines across the column, like a break in an old book. The whole row is
-   clickable. */
+   lines across the column, like a break in an old book. Its band (as tall
+   above the line as below) is the button: pointing at it tints it and turns
+   the sign upright. Open, the band and the details under it make one tinted
+   panel, like the password rules. */
 .section-break {
   list-style: none;           /* no triangle */
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 0.9rem;
-  padding: 0.6rem 0;
+  /* The tint reaches a little past the column; the lines stay in it. */
+  margin-inline: -0.8rem;
+  padding: 0.8rem;
   cursor: pointer;
 }
 .section-break::-webkit-details-marker { display: none; }
-.section-break__line { flex: 1; border-top: 1px solid var(--line-gray); }
-.section-break__mark { display: inline-block; transform: rotate(90deg); font-size: 1.3rem; line-height: 1; }
+.section-break:focus { outline: none; }
 .section-break:hover,
+.section-break:focus-visible,
+.song-more[open] .section-break { background: var(--background-highlight); }
+.section-break__line { flex: 1; border-top: 1px solid var(--line-gray); }
+.section-break__mark {
+  display: inline-block;
+  transform: rotate(90deg);
+  transition: transform 0.2s ease;
+  font-size: 1.3rem;
+  line-height: 1;
+}
+.section-break:hover .section-break__mark,
+.section-break:focus-visible .section-break__mark,
+.song-more[open] .section-break__mark { transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .section-break__mark { transition: none; }
+}
+.section-break:hover,
+.section-break:focus-visible,
 .song-more[open] .section-break { color: var(--text-black); }
 .section-break:hover .section-break__line,
+.section-break:focus-visible .section-break__line,
 .song-more[open] .section-break__line { border-color: var(--text-black); }
-.song-more__body { margin-top: 0.5rem; }
+.song-more__body {
+  margin-inline: -0.8rem;     /* the tint lines up with the section break's */
+  padding: 0 0.8rem 0.4rem;
+  background: var(--background-highlight);
+}
 .song-more__body p { margin: 0 0 0.5rem; }
 .song-more__heading { color: var(--text-light-gray); }
 .song-collections { margin-bottom: 0.8rem; }
