@@ -33,8 +33,8 @@ is in data-pagefind-body, so none of it is indexed.)
     {% endif %}
     {% if info %}
     <dl class="song-info">
-      {% for label, value in info %}
-      <div><dt>{{ label }}</dt> <dd>{{ value }}</dd></div>
+      {% for label, value, date in info %}
+      <div><dt>{{ label }}</dt> <dd>{{ value }}{% if date %} <span class="song-info__label">on</span> {{ date }}{% endif %}</dd></div>
       {% endfor %}
     </dl>
     {% endif %}

@@ -119,6 +119,7 @@ class SongAdminTests(TestCase):
         song.refresh_from_db()
         self.assertEqual([(s.type, s.text) for s in song.sections], [("refrain", "New")])
         self.assertGreater(song.updated_at, LONG_AGO)
+        self.assertEqual(song.updated_by, self.admin)
         self.build_index.assert_called_once()
 
     def test_song_and_collection_lists_load(self):

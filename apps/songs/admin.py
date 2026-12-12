@@ -51,6 +51,7 @@ class SongAdmin(RebuildSearchIndexMixin, admin.ModelAdmin):
         return {"owner": request.user.pk, **super().get_changeform_initial_data(request)}
 
     def save_model(self, request, obj, form, change):
+        obj.updated_by = request.user
         super().save_model(request, obj, form, change)
         form.save_version()
 
@@ -67,4 +68,5 @@ class LyricVersionAdmin(RebuildSearchIndexMixin, admin.ModelAdmin):
     def save_model(self, request, obj, form, change):
         super().save_model(request, obj, form, change)
         form.save_lyrics()
-        obj.song.save(update_fields=["updated_at"])  # the song's "last updated" date
+        obj.song.updated_by = request.user
+        obj.song.save(update_fields=["updated_at", "updated_by"])  # the song's "last updated" date

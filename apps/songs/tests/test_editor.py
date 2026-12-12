@@ -188,6 +188,15 @@ class SongPageTests(EditorTestCase):
         self.assertNotContains(page, ">edit</a>")
         self.assertNotContains(page, "song-collections")
 
+    def test_last_modified_says_who_saved_the_song_last(self):
+        song = make_song("pillow", sections=[("verse", "Old")])  # owned by "tester"
+        self.client.force_login(song.owner)
+        self.post("/songs/pillow/edit/", {"title": "Pillow", "visibility": "public", "lyrics": "[verse]\nNew\n",
+                                          "source": "", "performed_by": "", "notes": ""})
+        page = self.get("/songs/pillow/")
+        self.assertRegex(page.content.decode(),
+                         r'<dt>last modified by</dt> <dd>tester <span class="song-info__label">on</span> \w+ \d+, \d{4}</dd>')
+
     def test_contributed_by_is_added_by_or_else_the_owner(self):
         song = make_song("pillow")  # owned by "tester"
         self.assertContains(self.get("/songs/pillow/"), "<dt>contributed by</dt> <dd>tester</dd>")

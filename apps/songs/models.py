@@ -59,7 +59,7 @@ class SongQuerySet(models.QuerySet["Song"]):
         same_title = (Song.objects.visible_to(user)
                       .filter(title__iexact=OuterRef("title")).exclude(pk=OuterRef("pk")))
         return (
-            self.select_related("owner", "default_version__owner")
+            self.select_related("owner", "updated_by", "default_version__owner")
             .prefetch_related("default_version__sections")
             .annotate(title_is_shared=Exists(same_title))
         )
@@ -89,6 +89,10 @@ class Song(models.Model):
     created = models.DateTimeField(default=timezone.now)
     # Set on every save.
     updated_at = models.DateTimeField(auto_now=True)
+    # Who saved the song or its words last, in the editor or the admin.
+    # Blank for songs last saved before this was kept.
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, editable=False,
+                                   on_delete=models.SET_NULL, related_name="+")
 
     objects = SongQuerySet.as_manager()
 

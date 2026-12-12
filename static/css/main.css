@@ -594,6 +594,7 @@ input[type="checkbox"]:focus-visible { outline: 1px solid var(--text-black); out
 .song-info div { margin-bottom: 0.2rem; }
 .song-info dt { display: inline; }
 .song-info dd { display: inline; margin: 0; color: var(--text-black); }
+.song-info__label { color: var(--text-light-gray); }
 .song-collections label {
   display: block;
   color: var(--text-black);

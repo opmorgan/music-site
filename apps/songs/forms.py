@@ -179,6 +179,7 @@ class EditorForm(forms.Form):
         song = self.song or Song(owner=user, slug=unique_slug(data["title"]))
         if "title" in data:
             song.title, song.visibility, song.written_by = data["title"], data["visibility"], data["written_by"]
+        song.updated_by = user
         song.save()  # also bumps the song's "last updated" date
         version = self.version or LyricVersion(song=song, owner=user)
         for name in ["source", "performed_by", "notes"]:

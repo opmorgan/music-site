@@ -56,8 +56,9 @@ def _song_and_version(request, slug, version_id):
 
 
 def song_info(song, version):
-    """(label, value) for what the song page's menu says about the song,
-    leaving out what's blank. Contributed by is the version's "added by", or
+    """(label, value, date) for what the song page's menu says about the
+    song, leaving out what's blank; date is for "last modified by
+    <user> on <date>", the one row with two values. Contributed by is the version's "added by", or
     else its owner (unless that's the site account)."""
     contributed_by = ""
     if version:
@@ -67,9 +68,14 @@ def song_info(song, version):
         ("written by", song.written_by),
         ("as performed by", version.performed_by if version else ""),
         ("contributed by", contributed_by),
-        ("last modified", date_format(song.updated_at, "F j, Y")),
     ]
-    return [(label, value) for label, value in info if value]
+    info = [(label, value, None) for label, value in info if value]
+    modified = date_format(song.updated_at, "F j, Y")
+    if song.updated_by and song.updated_by.username != settings.SITE_OWNER_USERNAME:
+        info.append(("last modified by", song.updated_by.username, modified))
+    else:
+        info.append(("last modified", modified, None))
+    return info
 
 
 def song_detail(request, slug, version_id=None):
