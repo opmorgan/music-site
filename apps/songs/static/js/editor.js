@@ -73,6 +73,17 @@ fitted.forEach((el) => {
 // font shown first. Otherwise nothing changes.
 document.fonts.ready.then(() => fitted.forEach(fit));
 
+// The section break stays still going from the song page to here and back
+// (js/keep_line.js): Save and Cancel both go back to the song, which is
+// Cancel's link (for a song that exists).
+const line = form.querySelector(".section-break");
+keepLine(line);
+const back = form.querySelector(".editor__actions a[data-keep-line]");
+if (back) {
+  back.addEventListener("click", () => noteLine(line, back.href));
+  form.addEventListener("submit", () => noteLine(line, back.href));
+}
+
 // Only public songs are featured: the featured checkbox shows only while
 // Public is chosen, and is unchecked when it's hidden.
 const featured = form.querySelector(".editor__featured");

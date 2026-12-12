@@ -66,8 +66,9 @@ the page shows them. Without the script it is a plain form.
 
   <div class="editor__actions">
     <button type="submit" class="button-primary">Save</button>
-    <a href="{{ cancel_url }}">Cancel</a>
+    <a href="{{ cancel_url }}"{% if song %} data-keep-line{% endif %}>Cancel</a>
   </div>
 </form>
+<script src="{% static 'js/keep_line.js' %}" defer></script>
 <script src="{% static 'js/editor.js' %}" defer></script>
 {% endblock %}

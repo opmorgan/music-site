@@ -12,3 +12,13 @@ document.querySelectorAll(".song-collections").forEach((form) => {
     });
   });
 });
+
+// The section break stays still going to the editor and back
+// (js/keep_line.js). Back from the editor, the details are open, as they
+// were when the editor was opened.
+const more = document.querySelector(".song-more");
+const line = more?.querySelector(".section-break");
+document.querySelectorAll("a[data-keep-line]").forEach((link) => {
+  link.addEventListener("click", () => noteLine(line, link.href));
+});
+keepLine(line, () => { more.open = true; });

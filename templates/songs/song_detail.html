@@ -20,7 +20,7 @@ is in data-pagefind-body, so none of it is indexed.)
   </summary>
   <div class="song-more__body">
     {% if song.visibility == "private" %}<p class="private-mark">{{ song.get_visibility_display|lower }}</p>{% endif %}
-    {% if can_edit %}<p><a href="{% if version %}{{ version.get_edit_url }}{% else %}{% url 'song_edit' song.slug %}{% endif %}">edit</a></p>{% endif %}
+    {% if can_edit %}<p><a data-keep-line href="{% if version %}{{ version.get_edit_url }}{% else %}{% url 'song_edit' song.slug %}{% endif %}">edit</a></p>{% endif %}
     {% if collections %}
     <form class="song-collections" method="post" action="{% url 'song_collections' song.slug %}">
       {% csrf_token %}
@@ -40,5 +40,6 @@ is in data-pagefind-body, so none of it is indexed.)
     {% endif %}
   </div>
 </details>
+<script src="{% static 'js/keep_line.js' %}" defer></script>
 <script src="{% static 'js/song_more.js' %}" defer></script>
 {% endblock %}
