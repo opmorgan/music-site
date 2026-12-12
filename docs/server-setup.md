@@ -1,6 +1,6 @@
 # Server setup
 
-How to set up the Debian server for the Django site. Dev and prod run on the same machine, side by side:
+How to set up the Debian server for the Django site. Dev and prod run on the same machine:
 
 | | dev | prod |
 |---|---|---|
