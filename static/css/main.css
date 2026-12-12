@@ -606,6 +606,10 @@ input[type="checkbox"]:focus-visible { outline: 1px solid var(--text-black); out
 /* The title looks like the song page's heading. */
 .editor__title.editor__title {
   display: block;
+  /* One line until js/editor.js fits it to the title; content-box, so
+     the padding and border are on top of the lines (see fit()). */
+  box-sizing: content-box;
+  height: 1lh;
   resize: none;
   overflow: hidden;
   font-size: 1.6rem;
@@ -631,6 +635,7 @@ input[type="checkbox"]:focus-visible { outline: 1px solid var(--text-black); out
 }
 .editor__lyrics textarea {
   display: block;
+  box-sizing: content-box;    /* see fit() in js/editor.js */
   resize: none;
   overflow: hidden;
   min-height: 12lh;
@@ -684,6 +689,7 @@ input[type="checkbox"]:focus-visible { outline: 1px solid var(--text-black); out
 .editor__field span { color: var(--text-light-gray); }
 .editor__field input:not([type="checkbox"], [type="radio"]),
 .editor__field textarea {
+  box-sizing: content-box;    /* see fit() in js/editor.js */
   border-bottom: 1px solid var(--background);
   resize: none;
   overflow: hidden;

@@ -36,15 +36,22 @@ function paint() {
   });
 }
 
-// Grow with the text, so the box never scrolls on its own.
+// Grow with the text, a whole line at a time, so the box never scrolls on
+// its own. The height is in lines (lh), and a line is as tall in any font
+// (line-height is a multiple of the font size), so it changes only when
+// the text wraps onto more or fewer lines, not when the font loads.
+// The boxes are content-box (main.css), so padding and border are extra.
 function fit(el) {
   el.style.height = "auto";
-  el.style.height = `${el.scrollHeight}px`;
+  const style = getComputedStyle(el);
+  const lineHeight = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.5;
+  const padding = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+  const lines = Math.max(1, Math.round((el.scrollHeight - padding) / lineHeight));
+  el.style.height = `${lines}lh`;
 }
 
 box.classList.add("editor__lyrics--live");
 paint();
-fit(textarea);
 // The title is one line: Enter doesn't add another, and pasted line breaks
 // become spaces.
 const title = form.querySelector(".editor__title");
@@ -57,10 +64,14 @@ if (title) {
   });
 }
 
-form.querySelectorAll(".editor__title, .editor__details textarea").forEach((el) => {
+const fitted = [textarea, ...form.querySelectorAll(".editor__title, .editor__details textarea")];
+fitted.forEach((el) => {
   fit(el);
-  el.addEventListener("input", () => fit(el));
+  if (el !== textarea) el.addEventListener("input", () => fit(el));
 });
+// In case the site's font wraps a long line differently from the fallback
+// font shown first. Otherwise nothing changes.
+document.fonts.ready.then(() => fitted.forEach(fit));
 
 // Only public songs are featured: the featured checkbox shows only while
 // Public is chosen, and is unchecked when it's hidden.
@@ -80,7 +91,7 @@ textarea.addEventListener("input", () => {
   paint();
   fit(textarea);
 });
-window.addEventListener("resize", () => fit(textarea));
+window.addEventListener("resize", () => fitted.forEach(fit));
 form.addEventListener("input", () => { dirty = true; });
 form.addEventListener("submit", () => { dirty = false; });
 window.addEventListener("beforeunload", (event) => {
