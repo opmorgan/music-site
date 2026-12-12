@@ -4,9 +4,31 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width">
   <title>{% block title %}{% endblock %}{{ site_title }}</title>
+  {% comment %}
+  The faces every page shows (body text, the logo, headings), fetched
+  with the CSS rather than after it. With font-display: block (main.css),
+  text waits briefly for them instead of showing a fallback font first.
+  {% endcomment %}
+  <link rel="preload" href="{% static 'fonts/EBGaramond/static/EBGaramond-Regular.woff2' %}" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="{% static 'fonts/EBGaramond/static/EBGaramond-Medium.woff2' %}" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="{% static 'fonts/EBGaramond/static/EBGaramond-SemiBold.woff2' %}" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{% static 'css/main.css' %}">
   <link rel="stylesheet" href="{% static 'css/lyrics.css' %}">
   <link href="/pagefind/pagefind-component-ui.css" rel="stylesheet">
+  {% comment %}
+  While the fonts load, text is hidden (font-display: block). If that takes
+  more than a moment, show a line moving along the top of the window
+  (.fonts-slow in main.css) until they're in. Inline, so it starts at once.
+  {% endcomment %}
+  <script>
+    (() => {
+      const root = document.documentElement;
+      const slow = setTimeout(() => root.classList.add("fonts-slow"), 300);
+      const done = () => { clearTimeout(slow); root.classList.remove("fonts-slow"); };
+      Promise.all(["400", "500", "600"].map((weight) => document.fonts.load(`${weight} 1em "EB Garamond"`)))
+        .then(done, done);
+    })();
+  </script>
 </head>
 <body>
   <header>

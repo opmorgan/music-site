@@ -23,6 +23,28 @@ html, body {
   overflow-x: hidden;
 }
 
+/* Fonts still loading, after a moment (the script in base.html): a short
+   line moving along the top of the window. */
+.fonts-slow body::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 100;
+  width: 30%;
+  height: 2px;
+  background: var(--text-red);
+  animation: fonts-slow 1.2s ease-in-out infinite;
+}
+@keyframes fonts-slow {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(333%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* A still line across the window instead. */
+  .fonts-slow body::before { width: 100%; opacity: 0.5; animation: none; }
+}
+
 body {
   color: var(--text-black);
   background-color: var(--background);
@@ -390,29 +412,29 @@ h2 { font-size: 1.2rem; }
   font-family: "EB Garamond";
   font-weight: 400;
   font-style: normal;
-  font-display: swap;
-  src: url("../fonts/EBGaramond/static/EBGaramond-Regular.ttf") format("truetype");
+  font-display: block;
+  src: url("../fonts/EBGaramond/static/EBGaramond-Regular.woff2") format("woff2");
 }
 @font-face {
   font-family: "EB Garamond";
   font-weight: 400;
   font-style: italic;
-  font-display: swap;
-  src: url("../fonts/EBGaramond/static/EBGaramond-Italic.ttf") format("truetype");
+  font-display: block;
+  src: url("../fonts/EBGaramond/static/EBGaramond-Italic.woff2") format("woff2");
 }
 @font-face {
   font-family: "EB Garamond";
   font-weight: 500;
   font-style: normal;
-  font-display: swap;
-  src: url("../fonts/EBGaramond/static/EBGaramond-Medium.ttf") format("truetype");
+  font-display: block;
+  src: url("../fonts/EBGaramond/static/EBGaramond-Medium.woff2") format("woff2");
 }
 @font-face {
   font-family: "EB Garamond";
   font-weight: 600;
   font-style: normal;
-  font-display: swap;
-  src: url("../fonts/EBGaramond/static/EBGaramond-SemiBold.ttf") format("truetype");
+  font-display: block;
+  src: url("../fonts/EBGaramond/static/EBGaramond-SemiBold.woff2") format("woff2");
 }
 
 /* @font-face {
