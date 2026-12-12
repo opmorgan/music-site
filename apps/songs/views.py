@@ -15,7 +15,7 @@ from .search import rebuild_after_commit
 from .song_format import stanzas
 
 # How many songs the home page shows from each group, before "see all".
-HOME_SONGS = 5
+HOME_SONGS = 15
 
 
 def home_group(heading, url, songs):

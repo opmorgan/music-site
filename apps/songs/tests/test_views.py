@@ -6,6 +6,8 @@ from apps.songbooks.models import Collection
 from apps.songs.models import Visibility
 from apps.songs.templatetags.lyrics import truncate_at_word
 
+from apps.songs.views import HOME_SONGS
+
 from .helpers import make_featured, make_song
 
 
@@ -40,12 +42,12 @@ class PageTests(TestCase):
         self.assertNotIn("Browse", page)
         self.assertNotIn("see all", page)  # two songs, so all are shown
 
-    def test_groups_show_five_songs_then_see_all(self):
-        for i in range(6):
+    def test_groups_show_their_first_songs_then_see_all(self):
+        for i in range(HOME_SONGS + 1):
             make_song(f"song-{i}", f"Song {i}")
         page = self.client.get("/").content.decode()
         all_songs = page[page.index('All songs</a>'):]
-        self.assertEqual(all_songs.count('class="song-preview"'), 5)
+        self.assertEqual(all_songs.count('class="song-preview"'), HOME_SONGS)
         self.assertIn('<a href="/songs/">see all</a>', all_songs)
         self.assertNotIn("Songs to learn", page)
         self.assertIn("<title>Lyrics</title>", page)
