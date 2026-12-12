@@ -115,7 +115,7 @@ step "Copying to $TARGET:$APP_ROOT/app/"
 # hides folders whose only change is their time.
 rsync_args=(
   --recursive --links --times --perms --compress --delete
-  --exclude=/build/pagefind/ --exclude=/staticfiles/ --exclude=__pycache__/
+  --exclude=/build/pagefind/ --exclude=/build/pagefind-private/ --exclude=/staticfiles/ --exclude=__pycache__/
   --rsh="${SSH[*]}"
 )
 if [ "$DRY_RUN" = 1 ]; then

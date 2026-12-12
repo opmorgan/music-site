@@ -5,6 +5,7 @@ from django.urls import reverse
 from apps.songbooks.models import Collection
 
 from .models import Song, Visibility
+from .search import private_index_dir
 
 
 def site(request):
@@ -27,6 +28,9 @@ def site(request):
     ]
     dates = [d for d in dates if d]
     return {
+        # Whether the search box should merge in the user's private index.
+        "private_search_index": request.user.is_authenticated
+        and (private_index_dir(request.user.pk) / "pagefind-entry.json").exists(),
         "site_title": settings.SITE_TITLE,
         "main_menu": menu,
         "last_updated": max(dates) if dates else None,

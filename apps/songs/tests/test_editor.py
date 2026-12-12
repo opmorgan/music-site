@@ -109,6 +109,23 @@ class EditSongTests(EditorTestCase):
         self.alice.save()
         self.assertEqual(self.edit().status_code, 302)
 
+    def test_superusers_edit_the_words_of_private_songs_but_not_the_song(self):
+        Song.objects.filter(pk=self.song.pk).update(visibility=Visibility.PRIVATE)
+        self.client.force_login(self.alice)
+        self.assertEqual(self.get("/songs/pillow/").status_code, 404)
+        self.alice.is_superuser = True
+        self.alice.save()
+        self.assertContains(self.get("/songs/pillow/"), 'href="/songs/pillow/edit/"')
+        self.assertContains(self.get("/songs/"), "/songs/pillow/")
+        self.assertNotContains(self.get("/songs/pillow/edit/"), 'class="editor__title"')
+
+        response = self.edit(title="Hijacked", visibility="public", lyrics="[verse]\nFixed\n")
+        self.assertRedirects(response, "/songs/pillow/", fetch_redirect_response=False)
+        self.song.refresh_from_db()
+        self.assertEqual((self.song.title, self.song.visibility), ("Pillow", Visibility.PRIVATE))
+        self.assertEqual([s.text for s in self.song.sections], ["Fixed"])
+        self.assertEqual(self.song.default_version.owner, self.song.owner)
+
     def test_a_version_owner_edits_their_version_but_not_the_song(self):
         version = LyricVersion.objects.create(song=self.song, owner=self.alice, label="mine")
         Section.objects.create(version=version, order=0, type="verse", text="Mine")
@@ -146,6 +163,33 @@ class SongPageTests(EditorTestCase):
         self.client.force_login(song.owner)
         self.assertEqual(self.get("/songs/secret/").status_code, 200)
         self.assertContains(self.get("/songs/"), "/songs/secret/")
+
+
+class DisplayTitleTests(EditorTestCase):
+    def test_a_title_no_other_song_has_shows_alone(self):
+        make_song("pillow", "Pillow")
+        self.assertContains(self.get("/songs/"), ">Pillow<")
+
+    def test_songs_sharing_a_title_show_whose_version_they_are(self):
+        make_song("wayfaring", "Wayfaring Stranger")
+        theirs = make_song("wayfaring-2", "wayfaring stranger", visibility=Visibility.PRIVATE)
+        theirs.owner = theirs.default_version.owner = self.alice
+        theirs.default_version.label = "Tony Rice"
+        theirs.save()
+        theirs.default_version.save()
+
+        # Only songs the viewer can see count: visitors can't see alice's.
+        page = self.get("/songs/")
+        self.assertContains(page, ">Wayfaring Stranger<")
+        self.assertContains(self.get("/songs/wayfaring/"), 'data-search-title="Wayfaring Stranger">')
+
+        self.client.force_login(self.alice)
+        page = self.get("/songs/")
+        self.assertContains(page, ">Wayfaring Stranger | Version (tester)<")
+        self.assertContains(page, ">wayfaring stranger | Version (alice): Tony Rice ")
+        # The page keeps the plain title; search results get the long one.
+        page = self.get("/songs/wayfaring/")
+        self.assertContains(page, 'data-search-title="Wayfaring Stranger | Version (tester)">Wayfaring Stranger</h1>')
 
 
 class CollectionCheckboxTests(EditorTestCase):

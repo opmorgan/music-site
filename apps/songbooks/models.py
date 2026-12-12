@@ -51,9 +51,10 @@ class Collection(models.Model):
     def get_absolute_url(self):
         return reverse("collection_detail", args=[self.slug])
 
-    def public_songs(self):
-        """The public songs in this collection, with their lyrics, by title."""
-        return self.songs.public().with_lyrics()
+    def public_songs(self, user):
+        """The public songs in this collection, with their lyrics, by title,
+        as user sees them (see Song.display_title)."""
+        return self.songs.public().with_lyrics(user)
 
 
 class CollectionItem(models.Model):

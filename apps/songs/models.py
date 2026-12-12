@@ -1,6 +1,6 @@
 from django.conf import settings
 from django.db import models
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 from django.urls import reverse
 from django.utils import timezone
 
@@ -26,6 +26,15 @@ def can_edit(user, owner_id):
     return user.is_staff and site_owner_id() == owner_id
 
 
+def can_edit_lyrics(user, owner_id):
+    """Whether user may edit the words of a version owned by owner_id.
+
+    As can_edit, and superusers edit every version's words, private songs
+    included. The song's own fields (title, visibility) stay with can_edit.
+    """
+    return (user.is_authenticated and user.is_superuser) or can_edit(user, owner_id)
+
+
 def site_owner_id():
     from django.contrib.auth import get_user_model
 
@@ -37,14 +46,23 @@ class SongQuerySet(models.QuerySet["Song"]):
         return self.filter(visibility=Visibility.PUBLIC)
 
     def visible_to(self, user):
-        """Public songs, and the user's own private ones."""
+        """Public songs, and the user's own private ones. Superusers see every song."""
         if not user.is_authenticated:
             return self.public()
+        if user.is_superuser:
+            return self
         return self.filter(Q(visibility=Visibility.PUBLIC) | Q(owner=user))
 
-    def with_lyrics(self):
-        """Fetch each song's default version and its sections in a few queries."""
-        return self.select_related("default_version").prefetch_related("default_version__sections")
+    def with_lyrics(self, user):
+        """Fetch each song's default version and its sections in a few
+        queries, and what display_title needs to show the songs to user."""
+        same_title = (Song.objects.visible_to(user)
+                      .filter(title__iexact=OuterRef("title")).exclude(pk=OuterRef("pk")))
+        return (
+            self.select_related("owner", "default_version__owner")
+            .prefetch_related("default_version__sections")
+            .annotate(title_is_shared=Exists(same_title))
+        )
 
 
 class Song(models.Model):
@@ -81,6 +99,26 @@ class Song(models.Model):
 
     def get_absolute_url(self):
         return reverse("song_detail", args=[self.slug])
+
+    @property
+    def display_title(self):
+        """The title, as lists and search results show it.
+
+        When another song the viewer can see has the same title (in any
+        case), the title is followed by whose version this is and its label:
+        "Wayfaring Stranger | Version (om): Tony Rice". The viewer is the user
+        given to with_lyrics(); without it, only public songs count.
+        """
+        shared = getattr(self, "title_is_shared", None)
+        if shared is None:
+            shared = Song.objects.public().filter(title__iexact=self.title).exclude(pk=self.pk).exists()
+        if not shared:
+            return self.title
+        version = self.default_version
+        version_info = f"Version ({(version.owner if version else self.owner).username})"
+        if version and version.label:
+            version_info += f": {version.label}"
+        return f"{self.title} | {version_info}"
 
     @property
     def sections(self):

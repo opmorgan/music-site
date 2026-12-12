@@ -7,7 +7,7 @@ from django.views.decorators.http import require_POST
 from apps.songbooks.models import Collection, CollectionItem
 
 from .forms import EditorForm
-from .models import Song, can_edit
+from .models import Song, can_edit, can_edit_lyrics
 from .search import rebuild_after_commit
 from .song_format import stanzas
 
@@ -22,7 +22,7 @@ HOME_GROUPS = [
 def home(request):
     collections = {c.slug: c for c in Collection.objects.site().filter(slug__in=[s for _, s in HOME_GROUPS])}
     groups = [
-        {"heading": heading, "collection": collections[slug], "songs": collections[slug].public_songs()}
+        {"heading": heading, "collection": collections[slug], "songs": collections[slug].public_songs(request.user)}
         for heading, slug in HOME_GROUPS
         if slug in collections
     ]
@@ -30,12 +30,12 @@ def home(request):
 
 
 def song_list(request):
-    return render(request, "songs/song_list.html", {"songs": Song.objects.visible_to(request.user).with_lyrics()})
+    return render(request, "songs/song_list.html", {"songs": Song.objects.visible_to(request.user).with_lyrics(request.user)})
 
 
 def _song_and_version(request, slug, version_id):
     """The song, and the version asked for (its default version if none)."""
-    song = get_object_or_404(Song.objects.visible_to(request.user).with_lyrics(), slug=slug)
+    song = get_object_or_404(Song.objects.visible_to(request.user).with_lyrics(request.user), slug=slug)
     if version_id is None:
         return song, song.default_version
     return song, get_object_or_404(song.versions, pk=version_id)
@@ -49,7 +49,7 @@ def song_detail(request, slug, version_id=None):
         "song": song,
         "version": version,
         "stanzas": stanzas(version.sections.all()) if version else [],
-        "can_edit": can_edit(request.user, version.owner_id if version else song.owner_id),
+        "can_edit": can_edit_lyrics(request.user, version.owner_id if version else song.owner_id),
         "collections": [(c, c.pk in in_collections) for c in collections],
     })
 
@@ -60,13 +60,13 @@ def song_edit(request, slug=None, version_id=None):
     song = version = None
     if slug:
         song, version = _song_and_version(request, slug, version_id)
-        if not can_edit(request.user, version.owner_id if version else song.owner_id):
+        if not can_edit_lyrics(request.user, version.owner_id if version else song.owner_id):
             raise PermissionDenied
     can_edit_song = song is None or can_edit(request.user, song.owner_id)
     form = EditorForm(request.POST or None, song=song, version=version, can_edit_song=can_edit_song)
     if request.method == "POST" and form.is_valid():
         version = form.save(request.user)
-        rebuild_after_commit()
+        rebuild_after_commit({version.song.owner_id, version.owner_id})
         return redirect(version.get_absolute_url())
     return render(request, "songs/song_edit.html", {
         "form": form,

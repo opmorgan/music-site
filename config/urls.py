@@ -3,7 +3,7 @@ from django.urls import include, path
 
 from apps.songbooks import views as songbook_views
 from apps.songs import views as song_views
-from apps.songs.search import serve_index
+from apps.songs.search import serve_index, serve_private_index
 
 # The public URLs match the old Hugo site, so existing links keep working.
 urlpatterns = [
@@ -18,6 +18,7 @@ urlpatterns = [
     path("tags/", songbook_views.collection_list, name="collection_list"),
     path("tags/<slug:slug>/", songbook_views.collection_detail, name="collection_detail"),
     path("pagefind/<path:path>", serve_index, name="pagefind"),
+    path("pagefind-private/<path:path>", serve_private_index, name="pagefind_private"),
     path("accounts/", include("allauth.urls")),
     path("admin/", admin.site.urls),
 ]

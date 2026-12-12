@@ -20,7 +20,7 @@ Each copy has its own database, settings and Python environment:
   data/     db.sqlite3 (the songs), and backups/ (nightly and before each deploy)
 ```
 
-How a request flows: the browser talks https to **nginx**, which handles the certificate and passes the request to **gunicorn** on a local port. gunicorn runs a few Django processes. **systemd** starts gunicorn when the server boots and restarts it if it crashes. Static files (CSS, fonts) are served by Django itself, through WhiteNoise, which adds long cache headers and compression, and Django serves the search index at /pagefind/, so nginx needs no extra setup for either.
+How a request flows: the browser talks https to **nginx**, which handles the certificate and passes the request to **gunicorn** on a local port. gunicorn runs a few Django processes. **systemd** starts gunicorn when the server boots and restarts it if it crashes. Static files (CSS, fonts) are served by Django itself, through WhiteNoise, which adds long cache headers and compression, and Django serves the search index at /pagefind/ (and each logged-in user's private index at /pagefind-private/), so nginx needs no extra setup for either.
 
 Below, replace `USER` with the deploy user (`DEPLOY_USER` in `.env`). The steps are for dev. For prod, repeat them with the prod column of the table.
 

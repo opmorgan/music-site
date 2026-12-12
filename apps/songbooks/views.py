@@ -11,4 +11,4 @@ def collection_list(request):
 def collection_detail(request, slug):
     collection = get_object_or_404(Collection.objects.site(), slug=slug)
     return render(request, "songbooks/collection_detail.html",
-                  {"collection": collection, "songs": collection.public_songs()})
+                  {"collection": collection, "songs": collection.public_songs(request.user)})

@@ -36,7 +36,18 @@
     if (!pagefind) {
       const bundlePath = root.dataset.bundlePath;
       pagefind = import(bundlePath + "pagefind.js").then(async (pf) => {
-        await pf.options({ bundlePath, baseUrl: root.dataset.baseUrl || "/" });
+        const baseUrl = root.dataset.baseUrl || "/";
+        await pf.options({ bundlePath, baseUrl });
+        // The logged-in user's private songs, from their own index (see
+        // apps/songs/search.py). Without it, search still finds public songs.
+        const privatePath = root.dataset.privateBundlePath;
+        if (privatePath) {
+          try {
+            await pf.mergeIndex(privatePath, { baseUrl });
+          } catch (error) {
+            console.warn("Could not load the private search index", error);
+          }
+        }
         await pf.init();
         return pf;
       });

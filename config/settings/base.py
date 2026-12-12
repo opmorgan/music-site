@@ -117,6 +117,9 @@ MAIN_MENU = [
 # Search index (not in git), served at /pagefind/. Rebuilt after every
 # change to a song, and by `manage.py build_search_index`.
 PAGEFIND_DIR = BASE_DIR / "build" / "pagefind"
+# Each user's private index, in a folder named by user id, served to them
+# at /pagefind-private/ (see apps/songs/search.py).
+PAGEFIND_PRIVATE_DIR = BASE_DIR / "build" / "pagefind-private"
 
 # User that owns the site's own collections (featured, learn, review),
 # which the home page and menu show.
