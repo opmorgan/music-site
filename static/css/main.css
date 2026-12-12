@@ -726,11 +726,6 @@ input[type="checkbox"]:focus-visible { outline: 1px solid var(--text-black); out
 .editor__choices--stacked label { display: block; }
 .editor__choices label[hidden] { display: none; }
 .editor__choices input[type="radio"] { accent-color: var(--text-red); margin: 0 0.2em 0 0; }
-.editor__actions {
-  display: flex;
-  gap: 1.5rem;
-  margin-top: 1.5rem;
-}
 
 
 /* ---------- Accounts (allauth) and messages ---------- */
@@ -762,13 +757,22 @@ input[type="checkbox"]:focus-visible { outline: 1px solid var(--text-black); out
 
 /* ---------- Sign-in and password forms (templates/account/card_fields.html) ---------- */
 /* The title (underlined like other account pages' titles), the fields,
-   then a line and the buttons. */
-.password-card__foot {
+   then a line and the buttons. The song editor's buttons look the same. */
+/* Cancel sits next to the main button, where it's easy to find. */
+.password-card__foot,
+.editor__actions {
   display: flex;
-  justify-content: space-between;
+  gap: 1.5rem;
   align-items: center;
   padding-top: 0.9rem;
   border-top: 1px solid var(--line-gray);
+}
+/* Save and Cancel, as under the password forms (.password-card__foot),
+   but with no line: the tinted panel above already ends the details. */
+.editor__actions {
+  margin-top: 1.5rem;
+  padding-top: 0;
+  border-top: 0;
 }
 .password-field { margin-bottom: 1.1rem; }
 .account .password-field label { margin-bottom: 0.3rem; font-size: 1rem; font-weight: 500; color: var(--text-black); }
@@ -802,10 +806,25 @@ input[type="checkbox"]:focus-visible { outline: 1px solid var(--text-black); out
 .password-meter span.on { background: var(--text-black); }
 
 /* A filled button, for a form's main action. */
-.account .button-primary { color: var(--foreground); background: var(--text-red); padding: 0.4rem 1.1rem; }
-.account .button-primary:hover { text-decoration: none; }
-.account .button-primary:disabled { opacity: 0.35; cursor: default; }
+.account .button-primary,
+.editor .button-primary {
+  color: var(--foreground);
+  background: var(--text-red);
+  padding: 0.4rem 1.1rem;
+  transition: background-color 0.15s ease;
+}
+/* Pointing at it lightens the red a little. */
+.account .button-primary:hover,
+.editor .button-primary:hover {
+  text-decoration: none;
+  background: color-mix(in srgb, var(--text-red) 88%, white);
+}
+.account .button-primary:disabled,
+.editor .button-primary:disabled { opacity: 0.35; cursor: default; background: var(--text-red); }
+@media (prefers-reduced-motion: reduce) {
+  .account .button-primary,
+  .editor .button-primary { transition: none; }
+}
 .account__actions { display: flex; align-items: baseline; gap: 1.5rem; }
-.account__cancel { margin-left: auto; }
 .account .errorlist { color: var(--text-red); font-size: 0.85rem; padding-left: 0; list-style: none; }
 .footer-row { display: flex; justify-content: center; width: 100%; }
