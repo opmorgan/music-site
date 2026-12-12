@@ -7,10 +7,10 @@ from django.urls import reverse
 from django.utils.formats import date_format
 from django.views.decorators.http import require_POST
 
-from apps.songbooks.models import Collection, CollectionItem
+from apps.songbooks.models import FEATURED_SLUG, Collection, set_song_collections
 
 from .forms import EditorForm
-from .models import Song, can_edit, can_edit_lyrics
+from .models import Song, Visibility, can_edit, can_edit_lyrics
 from .search import rebuild_after_commit
 from .song_format import stanzas
 
@@ -29,7 +29,7 @@ def home(request):
     """The site's featured songs, the user's own collections that have songs
     in them (call, review, learn), then all songs."""
     groups = []
-    featured = Collection.objects.site().filter(slug="featured").first()
+    featured = Collection.objects.featured()
     if featured:
         groups.append(home_group(featured.name, featured.get_absolute_url(), featured.songs_for(request.user)))
     if request.user.is_authenticated:
@@ -77,6 +77,8 @@ def song_detail(request, slug, version_id=None):
     if request.user.is_authenticated:
         Collection.objects.personal(request.user)  # so their checkboxes are there
     collections = Collection.objects.editable_by(request.user)
+    if song.visibility != Visibility.PUBLIC:
+        collections = collections.exclude(slug=FEATURED_SLUG, owner__username=settings.SITE_OWNER_USERNAME)
     in_collections = set(song.collection_items.filter(collection__in=collections).values_list("collection", flat=True))
     return render(request, "songs/song_detail.html", {
         "song": song,
@@ -97,9 +99,11 @@ def song_edit(request, slug=None, version_id=None):
         if not can_edit_lyrics(request.user, version.owner_id if version else song.owner_id):
             raise PermissionDenied
     can_edit_song = song is None or can_edit(request.user, song.owner_id)
-    form = EditorForm(request.POST or None, song=song, version=version, can_edit_song=can_edit_song)
+    Collection.objects.personal(request.user)  # so their checkboxes are there
+    form = EditorForm(request.POST or None, song=song, version=version, can_edit_song=can_edit_song,
+                      user=request.user)
     if request.method == "POST" and form.is_valid():
-        version = form.save(request.user)
+        version = form.save()
         rebuild_after_commit({version.song.owner_id, version.owner_id})
         return redirect(version.get_absolute_url())
     return render(request, "songs/song_edit.html", {
@@ -114,17 +118,7 @@ def song_edit(request, slug=None, version_id=None):
 def song_collections(request, slug):
     """Put the song in the checked collections and take it out of the rest."""
     song = get_object_or_404(Song.objects.visible_to(request.user), slug=slug)
-    checked = set(request.POST.getlist("collection"))
-    for collection in Collection.objects.editable_by(request.user):
-        item = CollectionItem.objects.filter(collection=collection, song=song)
-        if str(collection.pk) in checked and not item.exists():
-            last = collection.items.order_by("-order").values_list("order", flat=True).first()
-            CollectionItem.objects.create(collection=collection, song=song, order=(last or 0) + 1)
-        elif str(collection.pk) not in checked and item.exists():
-            item.delete()
-        else:
-            continue
-        collection.save(update_fields=["updated_at"])
+    set_song_collections(song, Collection.objects.editable_by(request.user), request.POST.getlist("collection"))
     # The page's script sends this in the background; without it, the form
     # posts and comes back to the song.
     if request.headers.get("X-Requested-With") == "fetch":

@@ -98,6 +98,15 @@ class Song(models.Model):
     def __str__(self):
         return self.title
 
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        if self.visibility != Visibility.PUBLIC:
+            # Only public songs are featured (apps.songbooks FEATURED_SLUG).
+            from apps.songbooks.models import FEATURED_SLUG
+
+            self.collection_items.filter(collection__slug=FEATURED_SLUG,
+                                         collection__owner__username=settings.SITE_OWNER_USERNAME).delete()
+
     def get_absolute_url(self):
         return reverse("song_detail", args=[self.slug])
 

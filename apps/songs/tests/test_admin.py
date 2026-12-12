@@ -87,6 +87,15 @@ class SongAdminTests(TestCase):
         self.assertEqual(list(Collection.objects.get(slug="featured").songs.values_list("slug", flat=True)),
                          ["new-song"])
 
+    def test_a_private_song_cannot_be_featured(self):
+        featured = make_featured()
+        response = self.post_song("/admin/songs/song/add/", visibility="private", **{
+            "collection_items-TOTAL_FORMS": "1", "collection_items-0-collection": featured.pk,
+            "collection_items-0-order": "0",
+        })
+        self.assertContains(response, "Only Public charts can be featured")
+        self.assertFalse(Song.objects.exists())
+
     def test_deleting_a_song_rebuilds_search(self):
         song = make_song("gone")
         with self.captureOnCommitCallbacks(execute=True):

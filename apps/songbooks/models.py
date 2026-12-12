@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import models
+from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.urls import reverse
 
@@ -15,11 +16,21 @@ PERSONAL_COLLECTIONS = {
     "learn": "Songs to learn",
 }
 
+# The site's featured songs (settings.SITE_OWNER_USERNAME's collection with
+# this slug), shown first on the home page. Only superusers change it, and
+# only public songs go in it: a song that is made private leaves it
+# (Song.save).
+FEATURED_SLUG = "featured"
+
 
 class CollectionQuerySet(models.QuerySet):
     def site(self):
         """The site's public collections (such as featured), owned by settings.SITE_OWNER_USERNAME."""
         return self.filter(owner__username=settings.SITE_OWNER_USERNAME, visibility=Visibility.PUBLIC)
+
+    def featured(self):
+        """The site's featured collection, or None."""
+        return self.filter(owner__username=settings.SITE_OWNER_USERNAME, slug=FEATURED_SLUG).first()
 
     def personal(self, user):
         """user's own collections (PERSONAL_COLLECTIONS), made if missing, by slug."""
@@ -31,13 +42,13 @@ class CollectionQuerySet(models.QuerySet):
 
     def editable_by(self, user):
         """The collections user can add songs to: their own, and for
-        superusers, the site's (such as featured)."""
+        superusers, the site's (such as featured). Only superusers get
+        featured, even if they own it."""
         if not user.is_authenticated:
             return self.none()
-        mine = Q(owner=user)
         if user.is_superuser:
-            mine |= Q(owner_id=site_owner_id())
-        return self.filter(mine)
+            return self.filter(Q(owner=user) | Q(owner_id=site_owner_id()))
+        return self.filter(owner=user).exclude(owner__username=settings.SITE_OWNER_USERNAME, slug=FEATURED_SLUG)
 
 
 class Collection(models.Model):
@@ -71,6 +82,10 @@ class Collection(models.Model):
     def get_absolute_url(self):
         return reverse("collection_detail", args=[self.slug])
 
+    @property
+    def is_featured(self):
+        return self.slug == FEATURED_SLUG and self.owner.username == settings.SITE_OWNER_USERNAME
+
     def songs_for(self, user):
         """The songs in this collection that user can see, with their lyrics,
         by title (see Song.display_title)."""
@@ -93,3 +108,26 @@ class CollectionItem(models.Model):
 
     def __str__(self):
         return f"{self.collection}: {self.song}"
+
+    def clean(self):
+        # For the admin, where song may be a new song, not yet saved.
+        song = getattr(self, "song", None)
+        if self.collection_id and song and self.collection.is_featured and song.visibility != Visibility.PUBLIC:
+            raise ValidationError("Only Public charts can be featured")
+
+
+def set_song_collections(song, collections, checked):
+    """Put song in the collections (of those given) whose pks are in checked,
+    and take it out of the rest. Only a public song goes in featured."""
+    checked = {str(pk) for pk in checked}
+    for collection in collections:
+        item = CollectionItem.objects.filter(collection=collection, song=song)
+        wanted = str(collection.pk) in checked and (song.visibility == Visibility.PUBLIC or not collection.is_featured)
+        if wanted and not item.exists():
+            last = collection.items.order_by("-order").values_list("order", flat=True).first()
+            CollectionItem.objects.create(collection=collection, song=song, order=(last or 0) + 1)
+        elif not wanted and item.exists():
+            item.delete()
+        else:
+            continue
+        collection.save(update_fields=["updated_at"])

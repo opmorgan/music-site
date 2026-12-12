@@ -552,6 +552,14 @@ input[type="checkbox"]:focus-visible { outline: 1px solid var(--text-black); out
 .section-break:hover .section-break__line,
 .section-break:focus-visible .section-break__line,
 .song-more[open] .section-break__line { border-color: var(--text-black); }
+/* The editor's section break, which is always open. */
+.section-break--open {
+  cursor: default;
+  background: var(--background-highlight);
+  color: var(--text-black);
+}
+.section-break--open .section-break__mark { transform: none; }
+.section-break--open .section-break__line { border-color: var(--text-black); }
 .song-more__body {
   margin-inline: -0.8rem;     /* the tint lines up with the section break's */
   padding: 0 0.8rem 0.4rem;
@@ -573,7 +581,7 @@ input[type="checkbox"]:focus-visible { outline: 1px solid var(--text-black); out
 
 
 /* ---------- Song editor ---------- */
-.editor input,
+.editor input:not([type="checkbox"], [type="radio"]),
 .editor textarea {
   font: inherit;
   color: inherit;
@@ -655,11 +663,16 @@ input[type="checkbox"]:focus-visible { outline: 1px solid var(--text-black); out
 }
 .editor__error { color: var(--text-red); }
 
-/* Source, performed by, notes, visibility: small, under a rule. */
+/* Written by, source, performed by, notes, visibility, collections: small,
+   under the section break, on its tinted panel (as on the song page). */
+.editor .section-break {
+  margin-top: 2rem;
+  font-size: 0.85rem;
+}
 .editor__details {
-  margin-top: 1.5rem;
-  padding-top: 0.75rem;
-  border-top: 1px solid var(--line-gray);
+  margin-inline: -0.8rem;     /* the tint lines up with the section break's */
+  padding: 0 0.8rem 0.6rem;
+  background: var(--background-highlight);
   font-size: 0.85rem;
 }
 .editor__field {
@@ -669,16 +682,22 @@ input[type="checkbox"]:focus-visible { outline: 1px solid var(--text-black); out
   margin-bottom: 0.4rem;
 }
 .editor__field span { color: var(--text-light-gray); }
-.editor__field input,
+.editor__field input:not([type="checkbox"], [type="radio"]),
 .editor__field textarea {
-  border-bottom: 1px solid var(--background-accent);
+  border-bottom: 1px solid var(--background);
   resize: none;
   overflow: hidden;
 }
-.editor__field :focus { border-bottom-color: var(--line-gray); }
-.editor__visibility { margin-top: 0.75rem; }
-.editor__visibility input { width: auto; accent-color: var(--text-red); }
-.editor__visibility label { margin-right: 1rem; }
+.editor__field input:not([type="checkbox"], [type="radio"]):focus,
+.editor__field textarea:focus { border-bottom-color: var(--line-gray); }
+.editor__choices label {
+  margin-right: 1rem;
+  color: var(--text-black);
+  cursor: pointer;
+}
+.editor__choices--stacked label { display: block; }
+.editor__choices label[hidden] { display: none; }
+.editor__choices input[type="radio"] { accent-color: var(--text-red); margin: 0 0.2em 0 0; }
 .editor__actions {
   display: flex;
   gap: 1.5rem;

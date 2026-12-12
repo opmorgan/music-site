@@ -62,6 +62,18 @@ form.querySelectorAll(".editor__title, .editor__details textarea").forEach((el) 
   el.addEventListener("input", () => fit(el));
 });
 
+// Only public songs are featured: the featured checkbox shows only while
+// Public is chosen, and is unchecked when it's hidden.
+const featured = form.querySelector(".editor__featured");
+if (featured) {
+  form.querySelectorAll('input[name="visibility"]').forEach((radio) => {
+    radio.addEventListener("change", () => {
+      featured.hidden = radio.value !== "public";
+      if (featured.hidden) featured.querySelector("input").checked = false;
+    });
+  });
+}
+
 let dirty = false;
 textarea.addEventListener("input", () => {
   errorLines = new Set();

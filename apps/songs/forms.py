@@ -4,7 +4,9 @@ from django import forms
 from django.db import transaction
 from django.utils.text import slugify
 
-from .models import LyricVersion, Section, Song
+from apps.songbooks.models import Collection, set_song_collections
+
+from .models import LyricVersion, Section, Song, Visibility
 from .song_format import format_lyrics, parse_lyrics
 
 LYRICS_HELP = (
@@ -112,7 +114,8 @@ class EditorForm(forms.Form):
 
     The song's own fields (title, visibility, written by) are there only for someone who
     can edit the song. A new song is owned by its author, and so is its
-    first version.
+    first version. Collections are the user's own (as on the song page), so
+    two users editing one song each see their own.
     """
 
     title = Song._meta.get_field("title").formfield()
@@ -122,21 +125,44 @@ class EditorForm(forms.Form):
     source = _version_field("source")
     performed_by = _version_field("performed_by")
     notes = _version_field("notes")
+    collections = forms.ModelMultipleChoiceField(
+        Collection.objects.none(), required=False, widget=forms.CheckboxSelectMultiple)
 
-    def __init__(self, *args, song=None, version=None, can_edit_song=True, **kwargs):
-        self.song, self.version = song, version
+    def __init__(self, *args, user, song=None, version=None, can_edit_song=True, **kwargs):
+        self.user, self.song, self.version = user, song, version
+        editable = Collection.objects.editable_by(user)
         initial = {"visibility": Song._meta.get_field("visibility").default}
         if song:
-            initial.update(title=song.title, visibility=song.visibility, written_by=song.written_by)
+            initial.update(title=song.title, visibility=song.visibility, written_by=song.written_by,
+                           collections=list(editable.filter(items__song=song)))
         if version:
             initial.update({f: getattr(version, f) for f in ["source", "performed_by", "notes"]})
             initial["lyrics"] = format_lyrics(version.sections.all())
         super().__init__(*args, initial=initial, **kwargs)
+        self.fields["collections"].queryset = editable
         self.fields["lyrics"].widget.attrs.update(placeholder="[verse]", spellcheck="false")
         self.fields["lyrics"].help_text = ""
         self.fields["notes"].widget.attrs["rows"] = 2
         if not can_edit_song:
             del self.fields["title"], self.fields["visibility"], self.fields["written_by"]
+            if song.visibility != Visibility.PUBLIC:
+                # Only public songs are featured, and this one stays private.
+                self.fields["collections"].queryset = editable = editable.exclude(
+                    pk__in=[c.pk for c in editable if c.is_featured])
+        self.featured_pk = next((c.pk for c in editable if c.is_featured), None)
+
+    @property
+    def featured_hidden(self):
+        """Whether to hide the featured checkbox (js/editor.js shows it when
+        Public is chosen)."""
+        return "visibility" in self.fields and self["visibility"].value() != Visibility.PUBLIC
+
+    def clean(self):
+        data = super().clean()
+        visibility = data.get("visibility", self.song.visibility if self.song else None)
+        if visibility != Visibility.PUBLIC and any(c.is_featured for c in data.get("collections", [])):
+            self.add_error("collections", "Only Public charts can be featured")
+        return data
 
     def detail_fields(self):
         song_fields = [self["written_by"]] if "written_by" in self.fields else []
@@ -147,9 +173,9 @@ class EditorForm(forms.Form):
         return getattr(self.fields["lyrics"], "error_lines", [])
 
     @transaction.atomic
-    def save(self, user):
+    def save(self):
         """Save, and return the version."""
-        data = self.cleaned_data
+        data, user = self.cleaned_data, self.user
         song = self.song or Song(owner=user, slug=unique_slug(data["title"]))
         if "title" in data:
             song.title, song.visibility, song.written_by = data["title"], data["visibility"], data["written_by"]
@@ -162,4 +188,5 @@ class EditorForm(forms.Form):
         if song.default_version_id is None:
             song.default_version = version
             song.save(update_fields=["default_version"])
+        set_song_collections(song, self.fields["collections"].queryset, [c.pk for c in data["collections"]])
         return version

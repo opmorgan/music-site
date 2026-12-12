@@ -93,6 +93,34 @@ class EditSongTests(EditorTestCase):
         self.assertEqual(self.song.written_by, "Carl Butler")
         self.assertEqual([s.text for s in self.song.sections], ["New"])
 
+    def test_the_editor_shows_and_saves_the_users_own_collections(self):
+        owner = self.song.owner
+        self.client.force_login(owner)
+        mine = Collection.objects.personal(owner)
+        theirs = Collection.objects.personal(self.alice)
+        CollectionItem.objects.create(collection=mine["review"], song=self.song)
+        CollectionItem.objects.create(collection=theirs["learn"], song=self.song)
+
+        page = self.get("/songs/pillow/edit/")
+        self.assertRegex(page.content.decode(), rf'value="{mine["review"].pk}" id="id_collections_\d" checked')
+        self.assertNotContains(page, f'value="{theirs["learn"].pk}"')
+
+        def in_collections():
+            return set(CollectionItem.objects.filter(song=self.song).values_list("collection", flat=True))
+
+        self.edit(collections=[mine["learn"].pk])
+        self.assertEqual(in_collections(), {mine["learn"].pk, theirs["learn"].pk})
+        # Someone else's collection is refused, and nothing is saved.
+        self.assertEqual(self.edit(collections=[theirs["review"].pk]).status_code, 200)
+        self.assertEqual(in_collections(), {mine["learn"].pk, theirs["learn"].pk})
+
+    def test_a_new_song_goes_in_the_collections_checked(self):
+        self.client.force_login(self.alice)
+        learn = Collection.objects.personal(self.alice)["learn"]
+        self.post("/songs/new/", {"title": "New", "visibility": "private", "lyrics": "[verse]\nA\n",
+                                  "source": "", "performed_by": "", "notes": "", "collections": [learn.pk]})
+        self.assertTrue(learn.items.filter(song__title="New").exists())
+
     def test_a_verse_and_its_refrain_show_as_one_stanza(self):
         self.client.force_login(self.song.owner)
         self.edit(lyrics="Verse line\n[refrain]\nRefrain line\n\nNext verse\n")
@@ -251,6 +279,55 @@ class CollectionCheckboxTests(EditorTestCase):
         self.assertContains(self.get("/songs/pillow/"), f'value="{featured.pk}"')
         self.post("/songs/pillow/collections/", {"collection": [featured.pk]})
         self.assertTrue(featured.items.exists())
+
+    def test_even_the_site_account_changes_featured_only_as_a_superuser(self):
+        featured = make_featured()
+        self.assertNotIn(featured, Collection.objects.editable_by(featured.owner))
+
+    def test_only_public_songs_are_featured(self):
+        make_song("secret", visibility=Visibility.PRIVATE)
+        featured = make_featured()
+        self.alice.is_superuser = True
+        self.alice.save()
+        self.client.force_login(self.alice)
+        self.assertNotContains(self.get("/songs/secret/"), f'value="{featured.pk}"')
+        self.post("/songs/secret/collections/", {"collection": [featured.pk]})
+        self.assertFalse(featured.items.exists())
+
+        # Alice can't make tester's song public, so it can't be featured.
+        self.assertNotContains(self.get("/songs/secret/edit/"), f'value="{featured.pk}"')
+        self.post("/songs/secret/edit/", {"lyrics": "[verse]\nA\n", "source": "", "performed_by": "",
+                                          "notes": "", "collections": [featured.pk]})
+        self.assertFalse(featured.items.exists())
+
+    def test_the_editor_shows_featured_only_while_public_is_chosen(self):
+        owner = make_song("mine", visibility=Visibility.PRIVATE).owner
+        featured = make_featured()
+        owner.is_superuser = True
+        owner.save()
+        self.client.force_login(owner)
+        self.assertContains(self.get("/songs/mine/edit/"), '<label class="editor__featured" hidden>')
+
+        response = self.post("/songs/mine/edit/", {"title": "Mine", "visibility": "private", "lyrics": "[verse]\nA\n",
+                                                   "source": "", "performed_by": "", "notes": "",
+                                                   "collections": [featured.pk]})
+        self.assertContains(response, "Only Public charts can be featured")
+        self.assertFalse(featured.items.exists())
+
+        self.post("/songs/mine/edit/", {"title": "Mine", "visibility": "public", "lyrics": "[verse]\nA\n",
+                                        "source": "", "performed_by": "", "notes": "", "collections": [featured.pk]})
+        self.assertTrue(featured.items.exists())
+        self.assertContains(self.get("/songs/mine/edit/"), '<label class="editor__featured"><input')
+
+    def test_a_featured_song_made_private_leaves_featured(self):
+        song = make_song("pillow")
+        featured = make_featured([song])
+        self.client.force_login(song.owner)
+        self.post("/songs/pillow/edit/", {"title": "Pillow", "visibility": "private", "lyrics": "[verse]\nA\n",
+                                          "source": "", "performed_by": "", "notes": ""})
+        song.refresh_from_db()
+        self.assertEqual(song.visibility, Visibility.PRIVATE)
+        self.assertFalse(featured.items.exists())
 
 
 class FailingEmailBackend(BaseEmailBackend):

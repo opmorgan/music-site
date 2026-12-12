@@ -29,6 +29,13 @@ the page shows them. Without the script it is a plain form.
   </div>
   {{ form.lyrics.errors }}
 
+  {% comment %}
+  The rest under a section break on a tinted panel, as on the song page
+  (where it opens and closes; here it's always open).
+  {% endcomment %}
+  <div class="section-break section-break--open" aria-hidden="true">
+    <span class="section-break__line"></span><span class="section-break__mark">§</span><span class="section-break__line"></span>
+  </div>
   <div class="editor__details">
     {% for field in form.detail_fields %}
     <label class="editor__field">
@@ -38,9 +45,22 @@ the page shows them. Without the script it is a plain form.
     {{ field.errors }}
     {% endfor %}
     {% if form.visibility %}
-    <div class="editor__visibility">
-      {% for choice in form.visibility %}{{ choice.tag }} <label for="{{ choice.id_for_label }}">{{ choice.choice_label|lower }}</label>{% endfor %}
+    <div class="editor__field" role="radiogroup" aria-labelledby="visibility-label">
+      <span id="visibility-label">{{ form.visibility.label }}</span>
+      <div class="editor__choices">
+        {% for choice in form.visibility %}<label>{{ choice.tag }} {{ choice.choice_label }}</label>{% endfor %}
+      </div>
     </div>
+    {{ form.visibility.errors }}
+    {% endif %}
+    {% if form.collections.field.queryset %}
+    <div class="editor__field" role="group" aria-labelledby="collections-label">
+      <span id="collections-label">{{ form.collections.label }}</span>
+      <div class="editor__choices editor__choices--stacked">
+        {% for choice in form.collections %}<label{% if choice.data.value == form.featured_pk %} class="editor__featured"{% if form.featured_hidden %} hidden{% endif %}{% endif %}>{{ choice.tag }} {{ choice.choice_label }}</label>{% endfor %}
+      </div>
+    </div>
+    {{ form.collections.errors }}
     {% endif %}
   </div>
 
