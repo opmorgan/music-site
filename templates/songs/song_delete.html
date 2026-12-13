@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+
+{% block title %}{{ song.title }} | {% endblock %}
+
+{% block main %}
+{% comment %}
+Asks before deleting a version of a song (apps.songs.views.song_delete),
+with the editor's buttons.
+{% endcomment %}
+<form class="editor" method="post">
+  {% csrf_token %}
+  <h1 class="song-title">{{ song.title }}</h1>
+  <p>Are you sure you want to delete this chart?</p>
+  <div class="editor__actions">
+    <button type="submit" class="button-primary">Delete</button>
+    <a href="{{ cancel_url }}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

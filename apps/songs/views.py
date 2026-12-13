@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.http import HttpResponse
@@ -8,7 +9,7 @@ from django.utils.formats import date_format
 from django.views.decorators.http import require_POST
 
 from apps.songbooks.models import FEATURED_SLUG, Collection, set_song_collections
-from apps.songbooks.views import collection_rows
+from apps.songbooks.views import collections_page_rows
 
 from .forms import EditorForm
 from .models import Song, Visibility, can_edit, can_edit_lyrics
@@ -17,34 +18,74 @@ from .song_format import stanzas
 
 # How many songs the home page shows from each group, before "see all".
 HOME_SONGS = 15
+# How many of the Collections page's rows the home page shows, before "see all".
+HOME_COLLECTIONS = 12
+# How many of the newest songs the home page shows.
+HOME_RECENT = 12
 
 
-def home_group(heading, url, songs):
-    """A group for the home page: its first HOME_SONGS songs, and whether
+def home_group(heading, url, songs, limit=HOME_SONGS):
+    """A group for the home page: its first limit songs, and whether
     there are more (for a "see all" link to url)."""
-    songs = list(songs[:HOME_SONGS + 1])
-    return {"heading": heading, "url": url, "songs": songs[:HOME_SONGS], "more": len(songs) > HOME_SONGS}
+    songs = list(songs[:limit + 1])
+    return {"heading": heading, "url": url, "songs": songs[:limit], "more": len(songs) > limit}
+
+
+def recent_songs(user):
+    """The songs user can see, the ones added last first."""
+    return Song.objects.visible_to(user).with_lyrics(user).order_by("-created", "-pk")
 
 
 def home(request):
-    """The site's featured songs; for a user, a list of their collections
-    (as on the Collections page); then all songs."""
+    """The site's featured songs; for a user, the Collections page's first
+    HOME_COLLECTIONS rows; then the HOME_RECENT songs added last."""
     groups = []
     featured = Collection.objects.featured()
     if featured:
         groups.append(home_group(featured.name, featured.get_absolute_url(), featured.songs_for(request.user)))
     if request.user.is_authenticated:
         # The heading is the Collections page's (templates/songbooks/collection_list.html).
+        rows = collections_page_rows(request.user)
         groups.append({"heading": "Collections", "url": reverse("collection_list"),
-                       "rows": collection_rows(request.user)})
-    # The heading is song_list's (templates/songs/song_list.html).
-    groups.append(home_group("All songs", reverse("song_list"),
-                             Song.objects.visible_to(request.user).with_lyrics(request.user)))
+                       "rows": rows[:HOME_COLLECTIONS], "more": len(rows) > HOME_COLLECTIONS})
+    # The heading is recent_song_list's.
+    groups.append(home_group("Recently added", reverse("recent_song_list"), recent_songs(request.user),
+                             limit=HOME_RECENT))
     return render(request, "home.html", {"groups": groups})
 
 
 def song_list(request):
-    return render(request, "songs/song_list.html", {"songs": Song.objects.visible_to(request.user).with_lyrics(request.user)})
+    """/songs/: every song the viewer can see."""
+    return render(request, "songs/song_list.html", {
+        "heading": "All songs",
+        "songs": Song.objects.visible_to(request.user).with_lyrics(request.user),
+    })
+
+
+def recent_song_list(request):
+    """/songs/recent/: every song the viewer can see, the ones added last first."""
+    return render(request, "songs/song_list.html", {
+        "heading": "Recently added",
+        "songs": recent_songs(request.user),
+    })
+
+
+def public_song_list(request):
+    """/songs/public/: every public song."""
+    return render(request, "songs/song_list.html", {
+        "heading": "All public songs",
+        "songs": Song.objects.public().with_lyrics(request.user),
+    })
+
+
+def user_songs(request, username):
+    """/users/<username>/songs/: the songs a user added (owns) that the
+    viewer can see: all of them, for the user."""
+    owner = get_object_or_404(get_user_model(), username=username)
+    return render(request, "songs/song_list.html", {
+        "heading": f"Songs added by {owner.username}",
+        "songs": Song.objects.filter(owner=owner).visible_to(request.user).with_lyrics(request.user),
+    })
 
 
 def _song_and_version(request, slug, version_id):
@@ -120,7 +161,47 @@ def song_edit(request, slug=None, version_id=None):
     return render(request, "songs/song_edit.html", {
         "form": form,
         "song": song,
+        "version": version,
+        "can_delete": song is not None and can_delete(request.user, song, version),
         "cancel_url": version.get_absolute_url() if version else (song.get_absolute_url() if song else "/"),
+    })
+
+
+def can_delete(user, song, version):
+    """Whether user may delete this version of song: its owner may, and so
+    may whoever may edit the song itself."""
+    return can_edit(user, song.owner_id) or (version is not None and can_edit(user, version.owner_id))
+
+
+@login_required
+def song_delete(request, slug, version_id=None):
+    """/songs/<slug>/delete/ (the default version) or
+    /songs/<slug>/versions/<id>/delete/, from the editor: asks, then (on
+    POST) deletes that version. If it was the song's only version, the song
+    goes too; if it was the default, the song's first other version becomes
+    the default."""
+    song, version = _song_and_version(request, slug, version_id)
+    if not can_delete(request.user, song, version):
+        raise PermissionDenied
+    if request.method == "POST":
+        owners = {song.owner_id, *song.versions.values_list("owner_id", flat=True)}
+        replacement = song.versions.exclude(pk=version.pk).first() if version else None
+        if replacement:
+            was_default = song.default_version_id in (None, version.pk)
+            version.delete()
+            if was_default:
+                song.default_version = replacement
+                song.save(update_fields=["default_version"])
+            next_url = song.get_absolute_url()
+        else:
+            song.delete()
+            next_url = reverse("home")
+        rebuild_after_commit(owners)  # so search no longer finds it
+        return redirect(next_url)
+    return render(request, "songs/song_delete.html", {
+        "song": song,
+        "version": version,
+        "cancel_url": version.get_edit_url() if version else reverse("song_edit", args=[song.slug]),
     })
 
 

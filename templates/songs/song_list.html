@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 
-{% block title %}All songs | {% endblock %}
+{% block title %}{{ heading }} | {% endblock %}
 
 {% block main %}
-<h1 class="list-header">All songs</h1>
+<h1 class="list-header">{{ heading }}</h1>
 {% for song in songs %}
 {% include "partials/song_preview.html" %}
 {% endfor %}

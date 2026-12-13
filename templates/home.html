@@ -1,16 +1,5 @@
 {% extends "base.html" %}
 
 {% block main %}
-{% for group in groups %}
-<section class="home-section">
-  <h2 class="list-header"><a href="{{ group.url }}">{{ group.heading }}</a></h2>
-  {% if group.rows %}
-  {% include "partials/collection_list.html" with rows=group.rows %}
-  {% endif %}
-  {% for song in group.songs %}
-  {% include "partials/song_preview.html" %}
-  {% endfor %}
-  {% if group.more %}<p class="see-all"><a href="{{ group.url }}">see all</a></p>{% endif %}
-</section>
-{% endfor %}
+{% include "partials/song_groups.html" %}
 {% endblock %}

@@ -41,13 +41,39 @@ function paint() {
 // (line-height is a multiple of the font size), so it changes only when
 // the text wraps onto more or fewer lines, not when the font loads.
 // The boxes are content-box (main.css), so padding and border are extra.
+// A new song's lyrics box is never shorter than its placeholder (the
+// example), at the box's width.
+const isNew = box.classList.contains("editor__lyrics--new");
 function fit(el) {
-  el.style.height = "auto";
+  const lines = Math.max(linesOf(el), el === textarea && isNew ? placeholderLines(el) : 1);
+  el.style.height = `${lines}lh`;
+}
+
+function linesOf(el) {
+  // The other boxes are at least their rows tall ("auto"); the lyrics are as
+  // tall as they are (see fit()).
+  el.style.height = el === textarea ? "0" : "auto";
   const style = getComputedStyle(el);
   const lineHeight = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.5;
   const padding = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
-  const lines = Math.max(1, Math.round((el.scrollHeight - padding) / lineHeight));
-  el.style.height = `${lines}lh`;
+  return Math.max(1, Math.round((el.scrollHeight - padding) / lineHeight));
+}
+
+// How many lines el's placeholder takes, measured in a hidden copy of el
+// holding it as text. Kept until the width changes (or the font loads).
+let placeholderSize = {};
+function placeholderLines(el) {
+  const width = getComputedStyle(el).width;
+  if (placeholderSize.width !== width) {
+    const copy = el.cloneNode(false);
+    copy.removeAttribute("name");
+    copy.value = el.placeholder;
+    copy.style.cssText = `position: absolute; visibility: hidden; width: ${width};`;
+    el.after(copy);
+    placeholderSize = { width, lines: linesOf(copy) };
+    copy.remove();
+  }
+  return placeholderSize.lines;
 }
 
 box.classList.add("editor__lyrics--live");
@@ -71,7 +97,10 @@ fitted.forEach((el) => {
 });
 // In case the site's font wraps a long line differently from the fallback
 // font shown first. Otherwise nothing changes.
-document.fonts.ready.then(() => fitted.forEach(fit));
+document.fonts.ready.then(() => {
+  placeholderSize = {};
+  fitted.forEach(fit);
+});
 
 // The section break stays still going from the song page to here and back
 // (js/keep_line.js): Save and Cancel both go back to the song, which is

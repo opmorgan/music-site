@@ -140,6 +140,7 @@ h2 { font-size: 1.2rem; }
 
 /* ---------- Navbar ---------- */
 .navbar {
+  position: relative;         /* for the account menu's list */
   display: flex;
   align-items: center;
   gap: 1rem;
@@ -175,7 +176,6 @@ h2 { font-size: 1.2rem; }
 .navbar nav a.active { color: var(--text-black); }
 
 /* The account menu: the username, which opens a list of account links. */
-.account-menu { position: relative; }
 .account-menu summary { cursor: pointer; list-style: none; font-style: italic; }
 .account-menu summary::-webkit-details-marker { display: none; }
 .account-menu summary:hover,
@@ -184,10 +184,12 @@ h2 { font-size: 1.2rem; }
   text-underline-offset: 2px;
   text-decoration-thickness: 2px;
 }
+/* The list hangs from the navbar's bottom edge (its border, on body >
+   header, under the list's top border), lined up with its right edge. */
 .navbar .account-menu ul {
   position: absolute;
-  top: calc(100% + 0.6rem);
-  right: 0;
+  top: 100%;
+  right: 1rem;
   z-index: 10;
   flex-direction: column;
   gap: 0.3rem;
@@ -386,7 +388,8 @@ h2 { font-size: 1.2rem; }
 }
 
 /* Collections page: a column of collections (two, if there are more than
-   four: .collection-list--columns), each its name and its song count,
+   four: .collection-list--columns, filling the left column first), each its
+   name and its song count,
    which follows the name, or starts the next line at the left edge when
    it doesn't fit. Like a song line (lyrics.css .lyric-line), a name too
    long for the line wraps with its later lines indented, close together. */
@@ -400,7 +403,8 @@ h2 { font-size: 1.2rem; }
 }
 @media (min-width: 400px) {
   /* Not on very narrow screens. */
-  .collection-list--columns { grid-template-columns: 1fr 1fr; }
+  .collection-list--columns { display: block; columns: 2; }
+  .collection-list--columns li { break-inside: avoid; }
 }
 /* The link is the whole row, name and count, like a song preview's: pointing
    anywhere on it underlines the name. Its padding is the space between rows,
@@ -763,8 +767,11 @@ input[type="radio"]:focus-visible { outline: 1px solid var(--text-black); outlin
   box-sizing: content-box;    /* see fit() in js/editor.js */
   resize: none;
   overflow: hidden;
-  min-height: 12lh;
 }
+/* A new song's box is never shorter than its placeholder (11 lines on a
+   wide screen; js/editor.js fits it to any width). A song's own lyrics
+   are as tall as they are. */
+.editor__lyrics--new textarea { min-height: 11lh; }
 .editor__backdrop { display: none; }
 .editor__lyrics--live .editor__backdrop {
   display: block;
@@ -850,6 +857,9 @@ input[type="radio"]:focus-visible { outline: 1px solid var(--text-black); outlin
   color: var(--text-light-gray);
 }
 .messages .error { color: var(--text-red); }
+/* The Account page's links (templates/accounts/account.html). */
+.account-links { list-style: none; padding: 0; }
+.account-links li { margin-bottom: 0.4rem; }
 .account h1 {
   margin-top: 0;
   padding-bottom: 0.2rem;
@@ -886,6 +896,8 @@ input[type="radio"]:focus-visible { outline: 1px solid var(--text-black); outlin
   padding-top: 0;
   border-top: 0;
 }
+/* Delete, away from Save, at the right, and quieter. */
+.editor__delete { margin-left: auto; color: var(--text-light-gray); }
 .password-field { margin-bottom: 1.1rem; }
 .account .password-field label { margin-bottom: 0.3rem; font-size: 1rem; font-weight: 500; color: var(--text-black); }
 .password-field--checkbox { display: flex; align-items: center; }

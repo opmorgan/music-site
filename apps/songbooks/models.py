@@ -80,7 +80,15 @@ class Collection(models.Model):
         return self.name
 
     def get_absolute_url(self):
+        """For the site's collections and the viewer's own (PERSONAL_COLLECTIONS)."""
         return reverse("collection_detail", args=[self.slug])
+
+    def get_public_url(self):
+        """Where others see it, if it's public: under its owner's profile,
+        unless it's the site's."""
+        if self.owner.username == settings.SITE_OWNER_USERNAME:
+            return self.get_absolute_url()
+        return reverse("user_collection", args=[self.owner.username, self.slug])
 
     @property
     def is_featured(self):

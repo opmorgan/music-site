@@ -176,6 +176,81 @@ class EditSongTests(EditorTestCase):
         self.assertEqual([s.text for s in self.song.sections], ["Old"])
 
 
+class DeleteSongTests(EditorTestCase):
+    def setUp(self):
+        super().setUp()
+        self.song = make_song("pillow")
+        Song.objects.filter(pk=self.song.pk).update(owner=self.alice)
+        LyricVersion.objects.filter(song=self.song).update(owner=self.alice)
+        self.song.refresh_from_db()
+        Collection.objects.personal(self.alice)["learn"].songs.add(self.song)
+
+    def add_version(self, owner, label="other"):
+        version = LyricVersion.objects.create(song=self.song, owner=owner, label=label)
+        Section.objects.create(version=version, order=0, type="verse", text=label)
+        return version
+
+    def test_deleting_the_only_version_deletes_the_song(self):
+        self.client.force_login(self.alice)
+        self.assertContains(self.get("/songs/pillow/edit/"), '<a class="editor__delete" href="/songs/pillow/delete/">Delete</a>')
+        page = self.get("/songs/pillow/delete/")
+        self.assertContains(page, "Are you sure you want to delete this chart?")
+        self.assertContains(page, '<a href="/songs/pillow/edit/">Cancel</a>')
+        self.assertTrue(Song.objects.filter(slug="pillow").exists())  # asking deletes nothing
+        response = self.post("/songs/pillow/delete/", {})
+        self.assertRedirects(response, "/", fetch_redirect_response=False)
+        self.assertFalse(Song.objects.filter(slug="pillow").exists())
+        self.assertFalse(CollectionItem.objects.filter(song_id=self.song.pk).exists())
+        self.rebuild.assert_called_once()  # search forgets it
+
+    def test_deleting_another_version_keeps_the_song_and_its_default(self):
+        other = self.add_version(self.alice)
+        self.client.force_login(self.alice)
+        url = f"/songs/pillow/versions/{other.pk}/"
+        self.assertContains(self.get(url + "edit/"), f'href="{url}delete/">Delete</a>')
+        response = self.post(url + "delete/", {})
+        self.assertRedirects(response, "/songs/pillow/", fetch_redirect_response=False)
+        self.assertFalse(LyricVersion.objects.filter(pk=other.pk).exists())
+        self.song.refresh_from_db()
+        self.assertEqual(self.song.default_version.label, "")
+
+    def test_deleting_the_default_version_makes_another_the_default(self):
+        default = self.song.default_version
+        other = self.add_version(self.alice)
+        self.client.force_login(self.alice)
+        self.post("/songs/pillow/delete/", {})
+        self.assertFalse(LyricVersion.objects.filter(pk=default.pk).exists())
+        self.song.refresh_from_db()
+        self.assertEqual(self.song.default_version, other)
+        self.assertContains(self.get("/songs/pillow/"), "other")
+        self.assertTrue(CollectionItem.objects.filter(song=self.song).exists())  # still in learn
+
+    def test_a_version_owner_deletes_their_version_but_not_others(self):
+        bob = User.objects.create_user("bob")
+        theirs = self.add_version(bob, "bobs")
+        self.client.force_login(bob)
+        self.assertEqual(self.post("/songs/pillow/delete/", {}).status_code, 403)  # alice's
+        self.post(f"/songs/pillow/versions/{theirs.pk}/delete/", {})
+        self.assertFalse(LyricVersion.objects.filter(pk=theirs.pk).exists())
+        self.assertTrue(Song.objects.filter(slug="pillow").exists())
+
+    def test_no_one_else_deletes_it(self):
+        bob = User.objects.create_user("bob")
+        self.assertRedirects(self.post("/songs/pillow/delete/", {}),
+                             "/accounts/login/?next=/songs/pillow/delete/", fetch_redirect_response=False)
+        self.client.force_login(bob)
+        self.assertEqual(self.post("/songs/pillow/delete/", {}).status_code, 403)
+        bob.is_superuser = True  # superusers edit others' words, but don't delete them
+        bob.save()
+        self.assertNotContains(self.get("/songs/pillow/edit/"), "editor__delete")
+        self.assertEqual(self.post("/songs/pillow/delete/", {}).status_code, 403)
+        self.assertTrue(Song.objects.filter(slug="pillow").exists())
+
+    def test_new_songs_have_no_delete(self):
+        self.client.force_login(self.alice)
+        self.assertNotContains(self.get("/songs/new/"), "editor__delete")
+
+
 class SongPageTests(EditorTestCase):
     def test_visitors_see_what_is_known_about_the_song_but_no_edit_link(self):
         song = make_song("pillow")

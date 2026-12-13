@@ -1,0 +1,18 @@
+{% comment %}
+Sections of a page, each a heading linking to its page, then either
+collections (rows, for partials/collection_list.html) or songs, with "see
+all" if there are more (apps.songs.views.home_group). On the home page and
+profiles.
+{% endcomment %}
+{% for group in groups %}
+<section class="home-section">
+  <h2 class="list-header">{% if group.url %}<a href="{{ group.url }}">{{ group.heading }}</a>{% else %}{{ group.heading }}{% endif %}</h2>
+  {% if group.rows %}
+  {% include "partials/collection_list.html" with rows=group.rows %}
+  {% endif %}
+  {% for song in group.songs %}
+  {% include "partials/song_preview.html" %}
+  {% endfor %}
+  {% if group.more %}<p class="see-all"><a href="{{ group.url }}">see all</a></p>{% endif %}
+</section>
+{% endfor %}

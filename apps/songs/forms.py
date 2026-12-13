@@ -97,7 +97,7 @@ class SongForm(forms.ModelForm):
 
 
 # Slugs that would collide with other URLs under /songs/.
-RESERVED_SLUGS = {"new"}
+RESERVED_SLUGS = {"new", "public", "recent"}
 
 
 def unique_slug(title):

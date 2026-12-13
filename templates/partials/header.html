@@ -39,16 +39,16 @@
       </li>
       {% endfor %}
       {% comment %}
-      The account links use allauth's own wording. The account menu opens
-      without JavaScript (like the song page's "more" menu).
+      The account menu, the username, opens without JavaScript (like the song
+      page's "more" menu). Sign Out is in allauth's own wording.
       {% endcomment %}
       {% if user.is_authenticated %}
       <li class="account-menu">
         <details>
           <summary>{{ user.username }}</summary>
           <ul>
-            <li><a href="{% url 'account_email' %}">{% trans "Change Email" %}</a></li>
-            <li><a href="{% url 'account_change_password' %}">{% trans "Change Password" %}</a></li>
+            <li><a href="{% url 'profile' user.username %}">Profile</a></li>
+            <li><a href="{% url 'account' %}">Account</a></li>
             <li>
               <form method="post" action="{% url 'account_logout' %}">
                 {% csrf_token %}

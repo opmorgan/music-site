@@ -170,6 +170,11 @@ class LyricVersion(models.Model):
             return reverse("song_edit", args=[self.song.slug])
         return reverse("version_edit", args=[self.song.slug, self.pk])
 
+    def get_delete_url(self):
+        if self.pk == self.song.default_version_id:
+            return reverse("song_delete", args=[self.song.slug])
+        return reverse("version_delete", args=[self.song.slug, self.pk])
+
 
 SECTION_TYPE_CHOICES = [(t, t) for t in SECTION_TYPES]
 
