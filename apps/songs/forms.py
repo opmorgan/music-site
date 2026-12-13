@@ -166,7 +166,8 @@ class EditorForm(forms.Form):
 
     def detail_fields(self):
         song_fields = [self["written_by"]] if "written_by" in self.fields else []
-        return [*song_fields, self["source"], self["performed_by"], self["notes"]]
+        # The order the song page's details show them in (views.song_info).
+        return [*song_fields, self["performed_by"], self["source"], self["notes"]]
 
     @property
     def error_lines(self):

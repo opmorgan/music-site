@@ -4,13 +4,5 @@
 
 {% block main %}
 <h1 class="list-header">Collections</h1>
-{% for group in groups %}
-<section class="home-section">
-  <h2 class="list-header"><a href="{{ group.collection.get_absolute_url }}">{{ group.collection.name }}</a></h2>
-  {% for song in group.songs %}
-  {% include "partials/song_preview.html" %}
-  {% endfor %}
-  <p class="see-all"><a href="{{ group.collection.get_absolute_url }}">see all</a></p>
-</section>
-{% endfor %}
+{% include "partials/collection_list.html" %}
 {% endblock %}

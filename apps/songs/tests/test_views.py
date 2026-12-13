@@ -1,4 +1,5 @@
 from allauth.account.models import EmailAddress
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, TestCase
 
@@ -50,19 +51,21 @@ class PageTests(TestCase):
         self.assertEqual(all_songs.count('class="song-preview"'), HOME_SONGS)
         self.assertIn('<a href="/songs/">see all</a>', all_songs)
         self.assertNotIn("Songs to learn", page)
+        self.assertNotIn('href="/tags/">Collections</a></h2>', page)  # for users only
         self.assertIn("<title>Lyrics</title>", page)
 
-    def test_users_also_see_their_own_lists_with_songs_in_them(self):
+    def test_users_see_featured_then_their_collections_then_all_songs(self):
         self.client.force_login(self.alice)
         Collection.objects.personal(self.alice)["learn"].songs.add(make_song("mine", "My Song"))
         page = self.client.get("/").content.decode()
-        Collection.objects.personal(self.alice)["call"].songs.add(make_song("calling", "Calling Song"))
-        page = self.client.get("/").content.decode()
-        positions = [page.index(h) for h in ("Featured songs", "Songs to call", "Songs to learn", 'All songs</a>')]
+        headings = ['href="/tags/featured/">Featured songs</a></h2>', 'href="/tags/">Collections</a></h2>',
+                    'href="/songs/">All songs</a></h2>']
+        positions = [page.index(h) for h in headings]
         self.assertEqual(positions, sorted(positions))
-        self.assertGreater(page.index("My Song"), page.index("Songs to learn"))
-        self.assertEqual(positions, sorted(positions))
-        self.assertNotIn("Songs to review", page)  # empty
+        self.assertEqual(page.count("</h2>"), 3)  # no section for learn, call or review
+        collections = page[positions[1]:positions[2]]
+        self.assertRegex(collections, r'<a href="/tags/learn/">\s*<span class="collection-list__name">Songs to learn</span>')
+        self.assertIn("(1 song)", collections)
 
     def test_learn_and_review_are_each_users_own(self):
         Collection.objects.personal(self.alice)["learn"].songs.add(make_song("mine", "My Song"))
@@ -75,29 +78,41 @@ class PageTests(TestCase):
         self.assertContains(self.client.get("/tags/learn/"), "My Song")
         self.assertContains(self.client.get("/tags/"), 'href="/tags/learn/"')
 
-    def test_collections_page_previews_each_collection(self):
+    def test_collections_page_lists_each_collection(self):
         learn = Collection.objects.personal(self.alice)["learn"]
         for i in range(5):
             learn.songs.add(make_song(f"song-{i}", f"Song {i}"))
+        learn.songs.add(make_song("secret", visibility=Visibility.PRIVATE))  # tester's: alice can't see it
         self.client.force_login(self.alice)
         page = self.client.get("/tags/").content.decode()
-        positions = [page.index(h) for h in ("Featured songs", "Songs to call", "Songs to review", "Songs to learn")]
+        positions = [page.index(h) for h in ("Songs to call", "Songs to review", "Songs to learn")]
         self.assertEqual(positions, sorted(positions))
-        self.assertIn("Song 2", page)
-        self.assertNotIn("Song 3", page)  # only the first three
-        self.assertIn('<a href="/tags/learn/">see all</a>', page)
+        self.assertNotIn("Song 2", page)  # names only, no songs
+        self.alice.is_superuser = True
+        self.alice.save()
+        self.assertNotContains(self.client.get("/tags/"), "Featured songs")  # the home page's
+        self.assertRegex(page, r'<a href="/tags/learn/">\s*<span class="collection-list__name">Songs to learn</span>\s*'
+                               r'<span class="collection-list__count">\(5 songs\)</span>\s*</a>')
+        self.assertIn("(0 songs)", page)
+        self.assertIn('<ul class="collection-list">', page)  # three: one column
+        site, _ = get_user_model().objects.get_or_create(username=settings.SITE_OWNER_USERNAME)
+        for i in range(2):
+            Collection.objects.create(owner=site, slug=f"extra-{i}", name=f"Extra {i}",
+                                      visibility=Visibility.PUBLIC)
+        page = self.client.get("/tags/").content.decode()
+        self.assertIn('<ul class="collection-list collection-list--columns">', page)  # five: two
         self.assertEqual(self.client.get("/tags/call/").status_code, 200)
 
     def test_the_menu_for_visitors_and_for_users(self):
         page = self.client.get("/songs/")
         self.assertContains(page, 'href="/accounts/login/?next=/songs/">Sign In</a>')
-        self.assertNotContains(page, 'href="/tags/learn/"')
+        self.assertNotContains(page, 'href="/tags/"')
         self.client.force_login(self.alice)
         page = self.client.get("/songs/")
-        self.assertContains(page, 'href="/tags/learn/"')
+        self.assertContains(page, '<a href="/tags/">Collections</a>', count=1)
+        self.assertNotContains(page, 'href="/tags/learn/"')
         self.assertContains(page, "<summary>alice</summary>")
         self.assertContains(page, 'action="/accounts/logout/"')
-        self.assertContains(page, '<a href="/tags/">Collections</a>')
         self.assertNotContains(page, "Sign In")
 
     def test_song_page(self):
@@ -113,8 +128,10 @@ class PageTests(TestCase):
 
     def test_menu_item_is_active_on_its_own_page(self):
         self.client.force_login(self.alice)
+        response = self.client.get("/tags/")
+        self.assertContains(response, 'aria-current="page" class="active" href="/tags/"')
         response = self.client.get("/tags/learn/")
-        self.assertContains(response, 'aria-current="page" class="active" href="/tags/learn/"')
+        self.assertContains(response, 'aria-current="true" class="ancestor" href="/tags/"')
 
     def test_private_songs_are_hidden(self):
         make_song("secret", "Secret Song", [("verse", "Hidden")], visibility=Visibility.PRIVATE)

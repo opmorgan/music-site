@@ -117,8 +117,7 @@ SITE_TITLE = "Lyrics"
 # Main menu: (name, URL name, URL args, shown only when signed in). After
 # it, the header adds Sign In, or the signed-in user's account menu.
 MAIN_MENU = [
-    ("Learn", "collection_detail", ["learn"], True),
-    ("Review", "collection_detail", ["review"], True),
+    ("Collections", "collection_list", [], True),
 ]
 
 # Search index (not in git), served at /pagefind/. Rebuilt after every

@@ -1,0 +1,15 @@
+{% comment %}
+The collections in rows (from apps.songbooks.views.collection_rows): each
+name and its song count. On the Collections page and the home page. Two
+columns only for more than four collections.
+{% endcomment %}
+<ul class="collection-list{% if rows|length > 4 %} collection-list--columns{% endif %}">
+  {% for row in rows %}
+  <li>
+    <a href="{{ row.collection.get_absolute_url }}">
+      <span class="collection-list__name">{{ row.collection.name }}</span>
+      <span class="collection-list__count">({{ row.songs }} song{{ row.songs|pluralize }})</span>
+    </a>
+  </li>
+  {% endfor %}
+</ul>

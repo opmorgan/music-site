@@ -1,21 +1,23 @@
 from django.contrib.auth.views import redirect_to_login
 from django.shortcuts import get_object_or_404, render
 
-from .models import PERSONAL_COLLECTIONS, Collection
+from .models import FEATURED_SLUG, PERSONAL_COLLECTIONS, Collection
 
 
-# How many songs /tags/ shows from each collection.
-PREVIEW_SONGS = 3
+def collection_rows(user):
+    """For templates/partials/collection_list.html: every public site
+    collection but featured (which the home page shows), then user's own,
+    with how many songs user can see in each. (Later the user will put
+    these in an order of their own.)"""
+    collections = list(Collection.objects.site().exclude(slug=FEATURED_SLUG))
+    if user.is_authenticated:
+        collections += Collection.objects.personal(user).values()
+    return [{"collection": c, "songs": c.songs_for(user).count()} for c in collections]
 
 
 def collection_list(request):
-    """/tags/ (Collections, in the account menu): every public site
-    collection, then the user's own, each with its first few songs."""
-    collections = list(Collection.objects.site())
-    if request.user.is_authenticated:
-        collections += Collection.objects.personal(request.user).values()
-    groups = [{"collection": c, "songs": c.songs_for(request.user)[:PREVIEW_SONGS]} for c in collections]
-    return render(request, "songbooks/collection_list.html", {"groups": groups})
+    """/tags/ (Collections, in the navbar)."""
+    return render(request, "songbooks/collection_list.html", {"rows": collection_rows(request.user)})
 
 
 def collection_detail(request, slug):

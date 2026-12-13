@@ -10,35 +10,37 @@
 </div>
 {% comment %}
 More about the song, under a section break (like one in an old book), closed
-until it's clicked: the edit link, the user's collections, and what's known
-about the song. (The search index renders pages logged out, and none of this
-is in data-pagefind-body, so none of it is indexed.)
+until it's clicked: what's known about the song and, beside it if there's
+room, the user's collections; then, under the panel, the Edit button. (The
+search index renders pages logged out, and none of this is in
+data-pagefind-body, so none of it is indexed.)
 {% endcomment %}
 <details class="song-more">
   <summary class="section-break">
     <span class="section-break__line"></span><span class="section-break__mark">§</span><span class="section-break__line"></span>
   </summary>
   <div class="song-more__body">
-    {% if song.visibility == "private" %}<p class="private-mark">{{ song.get_visibility_display|lower }}</p>{% endif %}
-    {% if can_edit %}<p><a data-keep-line href="{% if version %}{{ version.get_edit_url }}{% else %}{% url 'song_edit' song.slug %}{% endif %}">edit</a></p>{% endif %}
-    {% if collections %}
-    <form class="song-collections" method="post" action="{% url 'song_collections' song.slug %}">
-      {% csrf_token %}
-      <p class="song-more__heading">collections</p>
-      {% for collection, checked in collections %}
-      <label><input type="checkbox" name="collection" value="{{ collection.pk }}"{% if checked %} checked{% endif %}> {{ collection.name }}</label>
-      {% endfor %}
-      <button type="submit">Save</button>
-    </form>
-    {% endif %}
-    {% if info %}
-    <dl class="song-info">
-      {% for label, value, date in info %}
-      <div><dt>{{ label }}</dt> <dd>{{ value }}{% if date %} <span class="song-info__label">on</span> {{ date }}{% endif %}</dd></div>
-      {% endfor %}
-    </dl>
-    {% endif %}
+    <div class="song-more__columns">
+      <dl class="song-info">
+        {% for label, value, date, kind in info %}
+        <div{% if kind %} class="song-info__{{ kind }}"{% endif %}><dt>{{ label }}</dt> <dd>{{ value|urlizetrunc:40|linebreaksbr }}{% if date %} <span class="song-info__label">on</span> {{ date }}{% endif %}</dd></div>
+        {% endfor %}
+      </dl>
+      {% if collections %}
+      <form class="song-collections" method="post" action="{% url 'song_collections' song.slug %}">
+        {% csrf_token %}
+        <p class="song-more__heading">collections</p>
+        {% for collection, checked in collections %}
+        <label><input type="checkbox" name="collection" value="{{ collection.pk }}"{% if checked %} checked{% endif %}> {{ collection.name }}</label>
+        {% endfor %}
+        <button type="submit">Save</button>
+      </form>
+      {% endif %}
+    </div>
   </div>
+  {% if can_edit %}
+  <p class="song-more__actions"><a class="button-primary" data-keep-line href="{% if version %}{{ version.get_edit_url }}{% else %}{% url 'song_edit' song.slug %}{% endif %}">Edit</a></p>
+  {% endif %}
 </details>
 <script src="{% static 'js/keep_line.js' %}" defer></script>
 <script src="{% static 'js/song_more.js' %}" defer></script>

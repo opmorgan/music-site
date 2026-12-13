@@ -8,6 +8,7 @@ from django.utils.formats import date_format
 from django.views.decorators.http import require_POST
 
 from apps.songbooks.models import FEATURED_SLUG, Collection, set_song_collections
+from apps.songbooks.views import collection_rows
 
 from .forms import EditorForm
 from .models import Song, Visibility, can_edit, can_edit_lyrics
@@ -26,17 +27,16 @@ def home_group(heading, url, songs):
 
 
 def home(request):
-    """The site's featured songs, the user's own collections that have songs
-    in them (call, review, learn), then all songs."""
+    """The site's featured songs; for a user, a list of their collections
+    (as on the Collections page); then all songs."""
     groups = []
     featured = Collection.objects.featured()
     if featured:
         groups.append(home_group(featured.name, featured.get_absolute_url(), featured.songs_for(request.user)))
     if request.user.is_authenticated:
-        for collection in Collection.objects.personal(request.user).values():
-            group = home_group(collection.name, collection.get_absolute_url(), collection.songs_for(request.user))
-            if group["songs"]:
-                groups.append(group)
+        # The heading is the Collections page's (templates/songbooks/collection_list.html).
+        groups.append({"heading": "Collections", "url": reverse("collection_list"),
+                       "rows": collection_rows(request.user)})
     # The heading is song_list's (templates/songs/song_list.html).
     groups.append(home_group("All songs", reverse("song_list"),
                              Song.objects.visible_to(request.user).with_lyrics(request.user)))
@@ -56,26 +56,31 @@ def _song_and_version(request, slug, version_id):
 
 
 def song_info(song, version):
-    """(label, value, date) for what the song page's menu says about the
-    song, leaving out what's blank; date is for "last modified by
-    <user> on <date>", the one row with two values. Contributed by is the version's "added by", or
-    else its owner (unless that's the site account)."""
+    """(label, value, date, kind) for what the song page's menu says
+    about the song, leaving out what's blank; date is for "last modified by
+    <user> on <date>", the one row with two values. Each is its label, then
+    its value on the same line, except notes (kind "below"), whose text
+    goes under its label. Kind is the row's style (song-info__<kind> in
+    main.css), or "". Contributed by is the version's "added by", or else its
+    owner (unless that's the site account)."""
     contributed_by = ""
     if version:
         contributed_by = version.added_by or (
             version.owner.username if version.owner.username != settings.SITE_OWNER_USERNAME else "")
     info = [
-        ("written by", song.written_by),
-        ("as performed by", version.performed_by if version else ""),
-        ("contributed by", contributed_by),
+        ("written by", song.written_by, None, ""),
+        ("as performed by", version.performed_by if version else "", None, ""),
+        ("source", version.source if version else "", None, ""),
+        ("notes", version.notes if version else "", None, "below"),
+        ("contributed by", contributed_by, None, ""),
     ]
-    info = [(label, value, None) for label, value in info if value]
     modified = date_format(song.updated_at, "F j, Y")
     if song.updated_by and song.updated_by.username != settings.SITE_OWNER_USERNAME:
-        info.append(("last modified by", song.updated_by.username, modified))
+        info.append(("last modified by", song.updated_by.username, modified, ""))
     else:
-        info.append(("last modified", modified, None))
-    return info
+        info.append(("last modified", modified, None, ""))
+    info.append(("visibility", song.get_visibility_display(), None, "visibility"))
+    return [row for row in info if row[1]]
 
 
 def song_detail(request, slug, version_id=None):
