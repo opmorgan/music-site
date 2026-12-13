@@ -560,12 +560,27 @@ input[type="radio"]:focus-visible { outline: 1px solid var(--text-black); outlin
 
 
 /* ---------- Add song (+) in the navbar ---------- */
+/* Drawn like the hamburger (.menu-button): the same 30px box, 20px lines,
+   2px thick. */
 .navbar__add {
   order: 2;                   /* after the menu on wide screens */
+  position: relative;
+  flex: none;
+  width: 30px;
+  height: 30px;
   color: var(--text-black);
-  font-size: 1.4rem;
-  line-height: 1;
 }
+.navbar__add::before,
+.navbar__add::after {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 14px;
+  width: 20px;
+  height: 2px;
+  background: currentColor;
+}
+.navbar__add::after { transform: rotate(90deg); }
 .navbar__add:hover { text-decoration: none; color: var(--text-red); }
 .navbar nav { order: 1; }
 @media (max-width: 500px) {
