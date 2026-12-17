@@ -6,7 +6,7 @@ from django.utils.text import slugify
 
 from apps.songbooks.models import Collection, set_song_collections
 
-from .models import LyricVersion, Section, Song, Visibility
+from .models import LyricVersion, Section, Song, Visibility, can_edit
 from .song_format import format_lyrics, parse_lyrics
 
 LYRICS_HELP = (
@@ -144,7 +144,12 @@ class EditorForm(forms.Form):
         self.fields["lyrics"].help_text = ""
         self.fields["notes"].widget.attrs["rows"] = 2
         if not can_edit_song:
-            del self.fields["title"], self.fields["visibility"], self.fields["written_by"]
+            del self.fields["title"], self.fields["written_by"]
+        # Superusers can make someone else's public song private, but can't
+        # make a private one public.
+        if song and not can_edit(user, song.owner_id) and (
+                not can_edit_song or song.visibility != Visibility.PUBLIC):
+            del self.fields["visibility"]
             if song.visibility != Visibility.PUBLIC:
                 # Only public songs are featured, and this one stays private.
                 self.fields["collections"].queryset = editable = editable.exclude(
@@ -179,7 +184,9 @@ class EditorForm(forms.Form):
         data, user = self.cleaned_data, self.user
         song = self.song or Song(owner=user, slug=unique_slug(data["title"]))
         if "title" in data:
-            song.title, song.visibility, song.written_by = data["title"], data["visibility"], data["written_by"]
+            song.title, song.written_by = data["title"], data["written_by"]
+        if "visibility" in data:
+            song.visibility = data["visibility"]
         song.updated_by = user
         song.save()  # also bumps the song's "last updated" date
         version = self.version or LyricVersion(song=song, owner=user)

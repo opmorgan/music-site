@@ -30,7 +30,9 @@ def can_edit_lyrics(user, owner_id):
     """Whether user may edit the words of a version owned by owner_id.
 
     As can_edit, and superusers edit every version's words, private songs
-    included. The song's own fields (title, visibility) stay with can_edit.
+    included. In the editor they also edit every song's title and "written
+    by", and can make a public song private, but not a private one public
+    (forms.EditorForm).
     """
     return (user.is_authenticated and user.is_superuser) or can_edit(user, owner_id)
 

@@ -141,7 +141,7 @@ class EditSongTests(EditorTestCase):
         self.alice.save()
         self.assertEqual(self.edit().status_code, 302)
 
-    def test_superusers_edit_the_words_of_private_songs_but_not_the_song(self):
+    def test_superusers_edit_private_songs_but_cannot_publish_them(self):
         Song.objects.filter(pk=self.song.pk).update(visibility=Visibility.PRIVATE)
         self.client.force_login(self.alice)
         self.assertEqual(self.get("/songs/pillow/").status_code, 404)
@@ -149,14 +149,27 @@ class EditSongTests(EditorTestCase):
         self.alice.save()
         self.assertContains(self.get("/songs/pillow/"), 'href="/songs/pillow/edit/"')
         self.assertContains(self.get("/songs/"), "/songs/pillow/")
-        self.assertNotContains(self.get("/songs/pillow/edit/"), 'class="editor__title"')
+        page = self.get("/songs/pillow/edit/")
+        self.assertContains(page, 'class="editor__title"')
+        self.assertNotContains(page, 'name="visibility"')
 
-        response = self.edit(title="Hijacked", visibility="public", lyrics="[verse]\nFixed\n")
+        response = self.edit(title="Fixed Title", written_by="Someone", visibility="public",
+                             lyrics="[verse]\nFixed\n")
         self.assertRedirects(response, "/songs/pillow/", fetch_redirect_response=False)
         self.song.refresh_from_db()
-        self.assertEqual((self.song.title, self.song.visibility), ("Pillow", Visibility.PRIVATE))
+        self.assertEqual((self.song.title, self.song.written_by), ("Fixed Title", "Someone"))
+        self.assertEqual(self.song.visibility, Visibility.PRIVATE)
         self.assertEqual([s.text for s in self.song.sections], ["Fixed"])
         self.assertEqual(self.song.default_version.owner, self.song.owner)
+
+    def test_superusers_can_make_public_songs_private(self):
+        self.alice.is_superuser = True
+        self.alice.save()
+        self.client.force_login(self.alice)
+        self.assertContains(self.get("/songs/pillow/edit/"), 'name="visibility"')
+        self.assertEqual(self.edit(visibility="private").status_code, 302)
+        self.song.refresh_from_db()
+        self.assertEqual(self.song.visibility, Visibility.PRIVATE)
 
     def test_a_version_owner_edits_their_version_but_not_the_song(self):
         version = LyricVersion.objects.create(song=self.song, owner=self.alice, label="mine")
