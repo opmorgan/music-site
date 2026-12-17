@@ -327,6 +327,7 @@ h2 { font-size: 1.2rem; }
     top: 100%;
     left: 0;
     right: 0;
+    z-index: 10;              /* over the song previews' links */
     background: var(--background-accent);
     border-bottom: 1px solid var(--line-gray);
   }
@@ -344,7 +345,15 @@ h2 { font-size: 1.2rem; }
 
 /* Song preview */
 .song-preview {
+  position: relative;         /* for the link's ::after */
   margin: 0 0 1rem;
+}
+/* The link covers the whole preview, title and line: pointing anywhere on
+   it underlines the title. */
+.song-preview a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
 }
 
 .song-preview a,
