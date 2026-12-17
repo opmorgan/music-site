@@ -150,10 +150,8 @@ def song_edit(request, slug=None, version_id=None):
         song, version = _song_and_version(request, slug, version_id)
         if not can_edit_lyrics(request.user, version.owner_id if version else song.owner_id):
             raise PermissionDenied
-    can_edit_song = song is None or request.user.is_superuser or can_edit(request.user, song.owner_id)
     Collection.objects.personal(request.user)  # so their checkboxes are there
-    form = EditorForm(request.POST or None, song=song, version=version, can_edit_song=can_edit_song,
-                      user=request.user)
+    form = EditorForm(request.POST or None, song=song, version=version, user=request.user)
     if request.method == "POST" and form.is_valid():
         version = form.save()
         rebuild_after_commit({version.song.owner_id, version.owner_id})

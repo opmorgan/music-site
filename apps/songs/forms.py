@@ -6,7 +6,7 @@ from django.utils.text import slugify
 
 from apps.songbooks.models import Collection, set_song_collections
 
-from .models import LyricVersion, Section, Song, Visibility, can_edit
+from .models import LyricVersion, Section, Song, Visibility, can_change_visibility, can_edit_lyrics
 from .song_format import format_lyrics, parse_lyrics
 
 LYRICS_HELP = (
@@ -112,8 +112,9 @@ def unique_slug(title):
 class EditorForm(forms.Form):
     """The site's song editor (not the admin): one version's words.
 
-    The song's own fields (title, visibility, written by) are there only for someone who
-    can edit the song. A new song is owned by its author, and so is its
+    The song's own fields (title, visibility, written by) are there only for
+    someone who may change them (models.can_edit_lyrics and
+    can_change_visibility). A new song is owned by its author, and so is its
     first version. Collections are the user's own (as on the song page), so
     two users editing one song each see their own.
     """
@@ -128,7 +129,7 @@ class EditorForm(forms.Form):
     collections = forms.ModelMultipleChoiceField(
         Collection.objects.none(), required=False, widget=forms.CheckboxSelectMultiple)
 
-    def __init__(self, *args, user, song=None, version=None, can_edit_song=True, **kwargs):
+    def __init__(self, *args, user, song=None, version=None, **kwargs):
         self.user, self.song, self.version = user, song, version
         editable = Collection.objects.editable_by(user)
         initial = {"visibility": Song._meta.get_field("visibility").default}
@@ -143,12 +144,9 @@ class EditorForm(forms.Form):
         self.fields["lyrics"].widget.attrs.update(placeholder="[verse]", spellcheck="false")
         self.fields["lyrics"].help_text = ""
         self.fields["notes"].widget.attrs["rows"] = 2
-        if not can_edit_song:
+        if song and not can_edit_lyrics(user, song.owner_id):
             del self.fields["title"], self.fields["written_by"]
-        # Superusers can make someone else's public song private, but can't
-        # make a private one public.
-        if song and not can_edit(user, song.owner_id) and (
-                not can_edit_song or song.visibility != Visibility.PUBLIC):
+        if song and not can_change_visibility(user, song):
             del self.fields["visibility"]
             if song.visibility != Visibility.PUBLIC:
                 # Only public songs are featured, and this one stays private.
@@ -183,10 +181,9 @@ class EditorForm(forms.Form):
         """Save, and return the version."""
         data, user = self.cleaned_data, self.user
         song = self.song or Song(owner=user, slug=unique_slug(data["title"]))
-        if "title" in data:
-            song.title, song.written_by = data["title"], data["written_by"]
-        if "visibility" in data:
-            song.visibility = data["visibility"]
+        for name in ["title", "visibility", "written_by"]:
+            if name in data:  # __init__ removes those the user may not change
+                setattr(song, name, data[name])
         song.updated_by = user
         song.save()  # also bumps the song's "last updated" date
         version = self.version or LyricVersion(song=song, owner=user)

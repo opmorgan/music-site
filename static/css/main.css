@@ -60,6 +60,7 @@ body {
 
 body > header {
   position: relative;
+  z-index: 10;                /* its menus go over the page's content */
   background: var(--background-accent);
   border-bottom: 1px solid var(--line-gray);
   margin-bottom: 1.6rem;
@@ -190,7 +191,6 @@ h2 { font-size: 1.2rem; }
   position: absolute;
   top: 100%;
   right: 1rem;
-  z-index: 10;
   flex-direction: column;
   gap: 0.3rem;
   padding: 0.6rem 1rem;
@@ -327,7 +327,6 @@ h2 { font-size: 1.2rem; }
     top: 100%;
     left: 0;
     right: 0;
-    z-index: 10;              /* over the song previews' links */
     background: var(--background-accent);
     border-bottom: 1px solid var(--line-gray);
   }
