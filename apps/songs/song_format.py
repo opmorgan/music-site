@@ -146,7 +146,8 @@ def format_lyrics(sections):
 
     Takes parsed sections or Section models (anything with type, lines,
     is_repeat and joins_previous). A verse that starts a stanza is written
-    without its header.
+    without its header. There is no line break at the end, so the editor
+    doesn't show an empty last line.
     """
     text = ""
     for i, s in enumerate(sections):
@@ -154,4 +155,4 @@ def format_lyrics(sections):
             text += "\n" if s.joins_previous else "\n\n"
         untagged = s.type == "verse" and not s.joins_previous and s.lines
         text += "\n".join([*([] if untagged else [f"[{s.type}]"]), *([] if s.is_repeat else s.lines)])
-    return text + ("\n" if sections else "")
+    return text

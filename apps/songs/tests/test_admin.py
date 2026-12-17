@@ -67,7 +67,7 @@ class SongAdminTests(TestCase):
 
         page = self.client.get(url)
         self.assertEqual(page.context["adminform"].form.initial["lyrics"],
-                         "Old line\n\n[chorus]\nOld chorus\n\n[chorus]\n")
+                         "Old line\n\n[chorus]\nOld chorus\n\n[chorus]")
 
         response = self.post_song(url, lyrics="[verse]\nNew line\n", title="Pillow", slug="pillow")
         self.assertEqual(response.status_code, 302)
@@ -107,7 +107,7 @@ class SongAdminTests(TestCase):
         Song.objects.filter(pk=song.pk).update(updated_at=LONG_AGO)
         version = song.default_version
         page = self.client.get(f"/admin/songs/lyricversion/{version.pk}/change/")
-        self.assertEqual(page.context["adminform"].form.initial["lyrics"], "Old\n")
+        self.assertEqual(page.context["adminform"].form.initial["lyrics"], "Old")
 
         with self.captureOnCommitCallbacks(execute=True):
             response = self.client.post(f"/admin/songs/lyricversion/{version.pk}/change/", {

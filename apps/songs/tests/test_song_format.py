@@ -38,6 +38,11 @@ class ParseLyricsTests(SimpleTestCase):
         sections, _ = parse_lyrics("\n\n[chorus]\nA\nB\n\n\nC\n\n")
         self.assertEqual(shape(sections), [("chorus", False, False, 2), ("verse", False, False, 1)])
 
+    def test_spaces_around_lines_and_blank_lines_at_the_end_are_trimmed(self):
+        sections, _ = parse_lyrics("A  \n\tB \t\n[refrain] \nC \n  \n\n")
+        self.assertEqual([s.lines for s in sections], [["A", "B"], ["C"]])
+        self.assertEqual(format_lyrics(sections), "A\nB\n[refrain]\nC")
+
     def test_a_comment_line_does_not_end_a_stanza(self):
         sections, _ = parse_lyrics("A\n<!-- note -->\nB\n")
         self.assertEqual([s.lines for s in sections], [["A", "B"]])
@@ -83,13 +88,13 @@ class FormatLyricsTests(SimpleTestCase):
     def test_formats_sections_and_reads_back_the_same(self):
         sections, _ = parse_lyrics(PILLOW)
         text = format_lyrics(sections)
-        self.assertEqual(text, PILLOW.lstrip("\n"))
+        self.assertEqual(text, PILLOW.strip())
         again, errors = parse_lyrics(text)
         self.assertEqual(errors, [])
         self.assertEqual(shape(again), shape(sections))
 
     def test_a_verse_after_another_section_in_a_stanza_keeps_its_header(self):
-        text = "[refrain]\nR\n[verse]\nV\n"
+        text = "[refrain]\nR\n[verse]\nV"
         self.assertEqual(format_lyrics(parse_lyrics(text)[0]), text)
 
     def test_no_sections_is_empty(self):

@@ -78,7 +78,7 @@ class EditSongTests(EditorTestCase):
     def test_the_owner_edits_the_title_and_lyrics(self):
         self.client.force_login(self.song.owner)
         page = self.get("/songs/pillow/edit/")
-        self.assertContains(page, ">\nOld\n</textarea>")
+        self.assertContains(page, ">\nOld</textarea>")
         self.assertContains(page, "As performed by")
         self.assertRedirects(self.save_song(title="Pillow Song", written_by="Carl Butler"), "/songs/pillow/",
                              fetch_redirect_response=False)
