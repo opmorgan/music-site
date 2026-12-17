@@ -2,6 +2,7 @@
 
 import smtplib
 
+from allauth.account.models import EmailAddress
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core import mail
@@ -75,6 +76,38 @@ class SignInTests(TestCase):
         User.objects.create_user("someone", email="someone@example.com", password=PASSWORD)
         self.assertRedirects(self.sign_in("someone"), "/accounts/confirm-email/", fetch_redirect_response=False)
         self.assertEqual(len(mail.outbox), 1)
+
+
+class ManageEmailTests(TestCase):
+    def test_adding_an_address_and_making_it_the_primary_one(self):
+        user = User.objects.create_user("alice", email="first@example.com")
+        EmailAddress.objects.create(user=user, email="first@example.com", verified=True, primary=True)
+        self.client.force_login(user)
+
+        def post(**data):
+            return self.client.post("/accounts/email/", data, HTTP_HOST="localhost", follow=True)
+
+        page = self.client.get("/accounts/email/", HTTP_HOST="localhost")
+        self.assertContains(page, "first@example.com")
+        for button in ("action_primary", "action_send", "action_remove"):
+            self.assertNotContains(page, button)  # nothing to do with only one
+
+        page = post(action_add="", email="second@example.com")
+        self.assertContains(page, 'value="first@example.com" checked')
+        # main.css shows the button to re-send only while such an address is selected.
+        self.assertContains(page, 'value="second@example.com" data-unverified')
+        self.assertContains(page, "data-unverified", count=1)
+        self.assertContains(page, "action_send")
+        self.assertEqual(mail.outbox[-1].to, ["second@example.com"])
+
+        EmailAddress.objects.filter(email="second@example.com").update(verified=True)
+        page = post(action_primary="", email="second@example.com")
+        self.assertContains(page, "action_remove")
+        self.assertNotContains(page, "data-unverified")
+        page = post(action_remove="", email="first@example.com")
+        self.assertNotContains(page, 'value="first@example.com"')
+        user.refresh_from_db()
+        self.assertEqual(user.email, "second@example.com")
 
 
 class PasswordFormTests(TestCase):

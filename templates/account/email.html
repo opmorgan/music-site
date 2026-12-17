@@ -1,0 +1,58 @@
+{% extends "account/base_manage_email.html" %}
+{% load i18n static %}
+{% comment %}
+allauth's Email Addresses page, as .password-cards (see card_fields.html):
+the account's addresses, then a form to add one. With one address there is
+nothing to choose, so it has no buttons. main.css shows Re-send
+Verification only while an unverified address is selected. The buttons'
+names are what allauth's view looks for.
+{% endcomment %}
+{% block head_title %}{% trans "Manage Email" %}{% endblock head_title %}
+{% block content %}
+<form class="password-card" method="post" action="{% url 'account_email' %}">
+  <h1>{% trans "Manage Email" %}</h1>
+  {% if not emailaddresses %}
+  {% include "account/snippets/warn_no_email.html" %}
+  {% elif emailaddresses|length == 1 %}
+  {% with address=emailaddresses.0 %}
+  <p class="email-address">{{ address.email }}
+    <span class="email-address__state">{% if address.verified %}{% trans "Verified" %}{% else %}{% trans "Unverified" %}{% endif %}</span></p>
+  {% endwith %}
+  {% else %}
+  <div class="password-card__body">
+    {% csrf_token %}
+    {% for radio in emailaddress_radios %}
+    <div class="password-field password-field--checkbox">
+      <input type="radio" name="email" id="{{ radio.id }}" value="{{ radio.emailaddress.email }}"{% if radio.checked %} checked{% endif %}{% if not radio.emailaddress.verified %} data-unverified{% endif %}>
+      <label class="email-address" for="{{ radio.id }}">{{ radio.emailaddress.email }}
+        <span class="email-address__state">{% if radio.emailaddress.primary %}{% trans "Primary" %}, {% endif %}{% if radio.emailaddress.verified %}{% trans "Verified" %}{% else %}{% trans "Unverified" %}{% endif %}</span></label>
+    </div>
+    {% endfor %}
+  </div>
+  <div class="password-card__foot">
+    <button type="submit" name="action_primary" class="button-primary">{% trans "Make Primary" %}</button>
+    <button type="submit" name="action_send" class="email-address__resend">{% trans "Re-send Verification" %}</button>
+    <button type="submit" name="action_remove">{% trans "Remove" %}</button>
+  </div>
+  {% endif %}
+</form>
+{% if can_add_email %}
+<form class="password-card" method="post" action="{% url 'account_email' %}">
+  <h2>{% trans "Add Email Address" %}</h2>
+  <div class="password-card__body">
+    {% csrf_token %}
+    {% include "account/card_fields.html" %}
+  </div>
+  <div class="password-card__foot">
+    <button type="submit" name="action_add" class="button-primary">{% trans "Add Email" %}</button>
+    <a href="{% url 'account' %}">{% trans "Cancel" %}</a>
+  </div>
+</form>
+{% endif %}
+{% endblock content %}
+{% block extra_body %}
+{% comment %}allauth's script: asks before removing an address.{% endcomment %}
+<script src="{% static 'account/js/account.js' %}"></script>
+<script src="{% static 'account/js/onload.js' %}"></script>
+<script data-allauth-onload="allauth.account.forms.manageEmailForm" type="application/json">{"i18n": {"confirmDelete": "{% trans 'Do you really want to remove the selected email address?' %}"}}</script>
+{% endblock extra_body %}

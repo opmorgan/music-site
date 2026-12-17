@@ -67,6 +67,7 @@ ACCOUNT_LOGIN_ON_EMAIL_CONFIRMATION = True
 # The account forms laid out as cards (templates/account/card_fields.html).
 ACCOUNT_FORMS = {
     "login": "apps.accounts.forms.LoginForm",
+    "add_email": "apps.accounts.forms.AddEmailForm",
     "change_password": "apps.accounts.forms.ChangePasswordForm",
     "set_password": "apps.accounts.forms.SetPasswordForm",
     "reset_password_from_key": "apps.accounts.forms.ResetPasswordKeyForm",

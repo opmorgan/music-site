@@ -30,5 +30,5 @@ def profile(request, username):
 @login_required
 def account(request):
     """/accounts/ (Account, in the account menu): links to allauth's pages
-    for changing the email address and password."""
+    for managing email addresses and changing the password."""
     return render(request, "accounts/account.html")

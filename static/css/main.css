@@ -874,7 +874,7 @@ input[type="radio"]:focus-visible { outline: 1px solid var(--text-black); outlin
   border-bottom: 1px solid var(--line-gray);
 }
 .account label { display: block; font-size: 0.85rem; color: var(--text-light-gray); }
-.account input:not([type="checkbox"]) {
+.account input:not([type="checkbox"], [type="radio"]) {
   font: inherit;
   width: 100%;
   box-sizing: border-box;
@@ -910,6 +910,13 @@ input[type="radio"]:focus-visible { outline: 1px solid var(--text-black); outlin
 .account .password-field label { margin-bottom: 0.3rem; font-size: 1rem; font-weight: 500; color: var(--text-black); }
 .password-field--checkbox { display: flex; align-items: center; }
 .account .password-field--checkbox label { margin: 0; }
+/* The Manage Email page (templates/account/email.html): the addresses, each
+   with its state, then a second card to add one. */
+.password-card + .password-card { margin-top: 2.5rem; }
+.account .email-address { overflow-wrap: anywhere; font-weight: 500; }
+/* Re-send Verification: only while an unverified address is selected. */
+.password-card:not(:has([data-unverified]:checked)) .email-address__resend { display: none; }
+.email-address__state { font-size: 0.85rem; font-weight: 400; font-style: italic; color: var(--text-light-gray); }
 .password-field__help { margin: 0.3rem 0 0; font-size: 0.85rem; }
 .password-input { display: flex; border: 1px solid var(--line-gray); }
 .password-input:focus-within { border-color: var(--text-black); }

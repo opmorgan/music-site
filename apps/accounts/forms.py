@@ -1,4 +1,4 @@
-"""allauth's sign-in and password forms, as this site shows them (see
+"""allauth's sign-in, email and password forms, as this site shows them (see
 ACCOUNT_FORMS and templates/account/card_fields.html)."""
 
 from allauth.account import forms
@@ -36,6 +36,10 @@ class CardForm:
 
 
 class LoginForm(CardForm, forms.LoginForm):
+    pass
+
+
+class AddEmailForm(CardForm, forms.AddEmailForm):
     pass
 
 
