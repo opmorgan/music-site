@@ -942,7 +942,7 @@ input[type="radio"]:focus-visible { outline: 1px solid var(--text-black); outlin
 .password-meter { display: flex; gap: 0.4rem; margin-bottom: 0.7rem; }
 .password-meter[hidden] { display: none; }
 .password-meter span { flex: 1; height: 3px; background: rgb(17 17 17 / 0.12); }
-.password-meter span.on { background: var(--text-black); }
+.password-meter span.on { background: #4F7340; }
 
 /* A filled button, for a form's main action. */
 .account .button-primary,

@@ -1,5 +1,6 @@
 """Signing up, signing in and passwords."""
 
+import re
 import smtplib
 
 from allauth.account.models import EmailAddress
@@ -111,6 +112,11 @@ class ManageEmailTests(TestCase):
 
 
 class PasswordFormTests(TestCase):
+    def test_the_rules_for_a_new_password_are_listed(self):
+        self.client.force_login(User.objects.create_user("alice", password="old pass phrase"))
+        page = self.client.get("/accounts/password/change/", HTTP_HOST="localhost").content.decode()
+        self.assertEqual(re.findall(r'data-check="(\w+)"', page), ["length", "numeric", "match"])
+
     def test_a_password_that_breaks_the_rules_is_refused(self):
         user = User.objects.create_user("alice", password="old pass phrase")
         self.client.force_login(user)

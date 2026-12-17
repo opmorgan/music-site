@@ -2,8 +2,8 @@
 The fields of an account form (apps/accounts/forms.py), inside a
 .password-card: each in a box under its label, or a checkbox before it.
 Password fields have a show/hide button, which static/js/password.js
-reveals; a new password is followed by the rules password.js checks as you
-type. Each starts with a cross.
+reveals; a new password, and its repeat, are each followed by a box of the
+rules (password_rule.html) password.js checks as you type.
 {% endcomment %}
 {{ form.non_field_errors }}
 {% for field in form %}
@@ -32,13 +32,14 @@ type. Each starts with a cross.
   <div class="password-meter" aria-hidden="true" hidden>{% for rule in form.password_rules %}<span></span>{% endfor %}</div>
   <ul id="{{ field.id_for_label }}_helptext">
     {% for rule in form.password_rules %}
-    <li data-check="{{ rule.check }}"{% if rule.min_length %} data-min-length="{{ rule.min_length }}"{% endif %}>
-      <svg class="password-rules__icon password-rules__icon--unmet" width="12" height="12" viewBox="0 0 12 12" stroke="currentColor" stroke-width="1.3" stroke-linecap="square" fill="none" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"/></svg>
-      <svg class="password-rules__icon password-rules__icon--met" width="12" height="12" viewBox="0 0 12 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" fill="none" aria-hidden="true"><path d="M1.5 6.5l3 3 6-7"/></svg>
-      <span>{{ rule.text }}</span>
-    </li>
+    {% include "account/password_rule.html" with check=rule.check text=rule.text min_length=rule.min_length %}
     {% endfor %}
   </ul>
+</div>
+{% elif field.name == "password2" %}
+<div class="password-rules">
+  <div class="password-meter" aria-hidden="true" hidden><span></span></div>
+  <ul>{% include "account/password_rule.html" with check="match" text="Passwords must match" %}</ul>
 </div>
 {% endif %}
 {% endfor %}
