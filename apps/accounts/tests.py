@@ -94,7 +94,7 @@ class ManageEmailTests(TestCase):
             self.assertNotContains(page, button)  # nothing to do with only one
 
         page = post(action_add="", email="second@example.com")
-        self.assertContains(page, 'value="first@example.com" checked')
+        self.assertContains(page, 'value="first@example.com" checked data-primary')
         # main.css shows the button to re-send only while such an address is selected.
         self.assertContains(page, 'value="second@example.com" data-unverified')
         self.assertContains(page, "data-unverified", count=1)

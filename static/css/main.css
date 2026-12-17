@@ -944,6 +944,8 @@ input[type="radio"]:focus-visible { outline: 1px solid var(--text-black); outlin
 .password-meter span { flex: 1; height: 3px; background: rgb(17 17 17 / 0.12); }
 .password-meter span.on { background: #4F7340; }
 
+.password-card__foot button:disabled { opacity: 0.35; cursor: default; text-decoration: none; }
+
 /* A filled button, for a form's main action. */
 .account .button-primary,
 .editor .button-primary,

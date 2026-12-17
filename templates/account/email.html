@@ -23,7 +23,7 @@ names are what allauth's view looks for.
     {% csrf_token %}
     {% for radio in emailaddress_radios %}
     <div class="password-field password-field--checkbox">
-      <input type="radio" name="email" id="{{ radio.id }}" value="{{ radio.emailaddress.email }}"{% if radio.checked %} checked{% endif %}{% if not radio.emailaddress.verified %} data-unverified{% endif %}>
+      <input type="radio" name="email" id="{{ radio.id }}" value="{{ radio.emailaddress.email }}"{% if radio.checked %} checked{% endif %}{% if radio.emailaddress.primary %} data-primary{% endif %}{% if not radio.emailaddress.verified %} data-unverified{% endif %}>
       <label class="email-address" for="{{ radio.id }}">{{ radio.emailaddress.email }}
         <span class="email-address__state">{% if radio.emailaddress.primary %}{% trans "Primary" %}, {% endif %}{% if radio.emailaddress.verified %}{% trans "Verified" %}{% else %}{% trans "Unverified" %}{% endif %}</span></label>
     </div>
@@ -51,6 +51,7 @@ names are what allauth's view looks for.
 {% endif %}
 {% endblock content %}
 {% block extra_body %}
+<script src="{% static 'js/email.js' %}" defer></script>
 {% comment %}allauth's script: asks before removing an address.{% endcomment %}
 <script src="{% static 'account/js/account.js' %}"></script>
 <script src="{% static 'account/js/onload.js' %}"></script>
