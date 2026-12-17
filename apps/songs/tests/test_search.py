@@ -38,6 +38,7 @@ class BuildIndexTests(TestCase):
             out = Path(tmp) / "pagefind"
             out.mkdir()
             (out / "old-file.txt").write_text("from an earlier build")
+            (Path(tmp) / ".pagefind-new-abc123").mkdir()  # from a build that was killed
 
             self.assertEqual(build_index(out), 2)
 
@@ -59,13 +60,6 @@ class BuildIndexTests(TestCase):
                     self.assertRaises(RuntimeError):
                 build_index(out)
             self.assertEqual((out / "pagefind-entry.json").read_text(), "old")
-            self.assertEqual(sorted(p.name for p in Path(tmp).iterdir()), [".pagefind.lock", "pagefind"])
-
-
-    def test_cleans_up_a_build_that_was_killed(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            (Path(tmp) / ".pagefind-new-abc123").mkdir()
-            build_index(Path(tmp) / "pagefind")
             self.assertEqual(sorted(p.name for p in Path(tmp).iterdir()), [".pagefind.lock", "pagefind"])
 
 
@@ -154,7 +148,7 @@ class RebuildInBackgroundTests(SimpleTestCase):
         self.assertEqual(kwargs["env"]["DJANGO_SETTINGS_MODULE"], settings.SETTINGS_MODULE)
         popen.return_value.wait.assert_not_called()
 
-    def test_names_whose_private_indexes_to_rebuild(self):
+        # With user ids, only those users' private indexes.
         with mock.patch("apps.songs.search.subprocess.Popen") as popen:
             rebuild_in_background({3, 1})
         self.assertEqual(popen.call_args[0][0][-3:], ["--private-for", "1", "3"])

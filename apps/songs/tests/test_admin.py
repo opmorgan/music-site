@@ -35,6 +35,9 @@ class SongAdminTests(TestCase):
             return self.client.post(url, data)
 
     def test_add_a_song_with_bracket_lyrics(self):
+        page = self.client.get("/admin/songs/song/add/")
+        self.assertEqual(page.context["adminform"].form.initial["owner"], self.admin.pk)  # you, by default
+
         response = self.post_song("/admin/songs/song/add/")
         self.assertEqual(response.status_code, 302, response.content.decode()[:2000])
 
@@ -48,10 +51,6 @@ class SongAdminTests(TestCase):
         )
         # Search is rebuilt so it finds the new song.
         self.build_index.assert_called_once()
-
-    def test_new_song_form_defaults_the_owner_to_you(self):
-        response = self.client.get("/admin/songs/song/add/")
-        self.assertEqual(response.context["adminform"].form.initial["owner"], self.admin.pk)
 
     def test_lyrics_problems_are_shown_with_line_numbers_and_nothing_is_saved(self):
         response = self.post_song("/admin/songs/song/add/", lyrics="[verse]\nA\n\n[chorus]\n\n[bridge]\nB\n")

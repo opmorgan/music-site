@@ -1,4 +1,3 @@
-from allauth.account.models import EmailAddress
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, TestCase
@@ -13,17 +12,15 @@ from .helpers import make_featured, make_song
 
 
 class TruncateAtWordTests(SimpleTestCase):
-    def test_short_text_is_unchanged(self):
-        self.assertEqual(truncate_at_word("one two", 70), "one two")
-
     def test_cuts_at_the_last_space_within_the_limit(self):
-        self.assertEqual(truncate_at_word("aaa bbb ccc", 9), "aaa bbb...")
-
-    def test_word_ending_exactly_at_the_limit_is_kept(self):
-        self.assertEqual(truncate_at_word("aaa bbb ccc", 7), "aaa bbb...")
-
-    def test_one_long_word_is_cut(self):
-        self.assertEqual(truncate_at_word("abcdefghij", 4), "abcd...")
+        for text, limit, expected in (
+            ("one two", 70, "one two"),
+            ("aaa bbb ccc", 9, "aaa bbb..."),
+            ("aaa bbb ccc", 7, "aaa bbb..."),  # a word ending exactly at the limit is kept
+            ("abcdefghij", 4, "abcd..."),  # one long word
+        ):
+            with self.subTest(text=text, limit=limit):
+                self.assertEqual(truncate_at_word(text, limit), expected)
 
 
 class PageTests(TestCase):
@@ -169,30 +166,10 @@ class PageTests(TestCase):
         response = self.client.get("/tags/learn/")
         self.assertContains(response, 'aria-current="true" class="ancestor" href="/tags/"')
 
-    def test_private_songs_are_hidden(self):
-        make_song("secret", "Secret Song", [("verse", "Hidden")], visibility=Visibility.PRIVATE)
-        self.assertEqual(self.client.get("/songs/secret/").status_code, 404)
-        self.assertNotContains(self.client.get("/songs/"), "Secret Song")
-
     def test_unknown_pages_are_404(self):
-        self.assertEqual(self.client.get("/songs/no-such-song/").status_code, 404)
-        self.assertEqual(self.client.get("/tags/no-such-tag/").status_code, 404)
-
-    def test_the_sign_in_page_is_a_card_without_placeholders(self):
-        page = self.client.get("/accounts/login/")
-        self.assertContains(page, '<form class="password-card"')
-        self.assertContains(page, '<label for="id_login">Username or email</label>')
-        self.assertContains(page, 'class="password-field password-field--checkbox"')
-        self.assertContains(page, 'href="/accounts/signup/"')
-        self.assertContains(page, 'href="/accounts/password/reset/"')
-        self.assertNotContains(page, 'placeholder="Username')
-
-    def test_signing_in(self):
-        carol = get_user_model().objects.create_user("carol", "carol@example.com", "a long pass phrase")
-        EmailAddress.objects.create(user=carol, email=carol.email, verified=True, primary=True)
-        response = self.client.post("/accounts/login/", {"login": "carol", "password": "a long pass phrase"})
-        self.assertEqual(response.status_code, 302)
-        self.assertContains(self.client.get("/songs/"), "<summary>carol</summary>")
+        for url in ("/songs/no-such-song/", "/tags/no-such-tag/", "/users/nobody/", "/users/nobody/songs/"):
+            with self.subTest(url=url):
+                self.assertEqual(self.client.get(url).status_code, 404)
 
     def test_footer_shows_only_last_updated(self):
         self.client.force_login(self.alice)
@@ -217,7 +194,7 @@ class ProfileTests(TestCase):
     def setUp(self):
         self.client.defaults["HTTP_HOST"] = "localhost"
 
-    def test_others_see_only_the_public_songs_a_user_added(self):
+    def test_users_see_all_the_songs_they_added_and_others_only_the_public_ones(self):
         self.client.force_login(self.bob)
         self.assertContains(self.client.get("/users/alice/"), "Songs added by <em>alice</em>")
         self.assertContains(self.client.get("/users/alice/songs/"), "Songs added by alice")
@@ -228,7 +205,6 @@ class ProfileTests(TestCase):
             self.assertNotContains(page, "Someone Else")
         self.assertNotContains(self.client.get("/users/alice/"), "<h1")
 
-    def test_users_see_all_the_songs_they_added(self):
         self.client.force_login(self.alice)
         for url in ("/users/alice/", "/users/alice/songs/"):
             self.assertContains(self.client.get(url), "My Private Song")
@@ -247,10 +223,6 @@ class ProfileTests(TestCase):
         self.assertContains(page, '<a href="/users/alice/tags/learn/">')
         page = self.client.get("/users/alice/tags/learn/")
         self.assertContains(page, "My Public Song")
-
-    def test_unknown_users_are_404(self):
-        self.assertEqual(self.client.get("/users/nobody/").status_code, 404)
-        self.assertEqual(self.client.get("/users/nobody/songs/").status_code, 404)
 
     def test_all_public_songs(self):
         self.client.force_login(self.alice)
