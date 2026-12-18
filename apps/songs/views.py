@@ -187,13 +187,9 @@ def song_delete(request, slug, version_id=None):
         raise PermissionDenied
     if request.method == "POST":
         owners = {song.owner_id, *song.versions.values_list("owner_id", flat=True)}
-        replacement = song.versions.exclude(pk=version.pk).first() if version else None
-        if replacement:
-            was_default = song.default_version_id in (None, version.pk)
+        if version and song.versions.exclude(pk=version.pk).exists():
             version.delete()
-            if was_default:
-                song.default_version = replacement
-                song.save(update_fields=["default_version"])
+            song.ensure_default_version()
             next_url = song.get_absolute_url()
         else:
             song.delete()

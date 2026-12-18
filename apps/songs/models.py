@@ -151,6 +151,14 @@ class Song(models.Model):
     def preview_text(self):
         return preview_text(self.sections)
 
+    def ensure_default_version(self):
+        """Make the song's first version the default if it has none. Call it
+        after deleting a version, which may have been the default."""
+        self.refresh_from_db(fields=["default_version"])
+        if self.default_version_id is None and (first := self.versions.first()):
+            self.default_version = first
+            self.save(update_fields=["default_version"])
+
 
 class LyricVersion(models.Model):
     song = models.ForeignKey(Song, on_delete=models.CASCADE, related_name="versions")

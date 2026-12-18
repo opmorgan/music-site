@@ -1,4 +1,5 @@
 from django.contrib import admin
+from django.db import transaction
 
 from apps.songbooks.models import CollectionItem
 
@@ -70,3 +71,15 @@ class LyricVersionAdmin(RebuildSearchIndexMixin, admin.ModelAdmin):
         form.save_lyrics()
         obj.song.updated_by = request.user
         obj.song.save(update_fields=["updated_at", "updated_by"])  # the song's "last updated" date
+
+    @transaction.atomic
+    def delete_model(self, request, obj):
+        super().delete_model(request, obj)
+        obj.song.ensure_default_version()
+
+    @transaction.atomic
+    def delete_queryset(self, request, queryset):
+        songs = list(Song.objects.filter(versions__in=queryset).distinct())
+        super().delete_queryset(request, queryset)
+        for song in songs:
+            song.ensure_default_version()

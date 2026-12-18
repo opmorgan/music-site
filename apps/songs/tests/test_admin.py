@@ -5,7 +5,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 
 from apps.songbooks.models import Collection
-from apps.songs.models import Song
+from apps.songs.models import LyricVersion, Song
 
 from .helpers import make_featured, make_song
 
@@ -120,6 +120,27 @@ class SongAdminTests(TestCase):
         self.assertGreater(song.updated_at, LONG_AGO)
         self.assertEqual(song.updated_by, self.admin)
         self.build_index.assert_called_once()
+
+    def test_deleting_the_default_version_makes_another_the_default(self):
+        def delete_one(version):
+            self.client.post(f"/admin/songs/lyricversion/{version.pk}/delete/", {"post": "yes"})
+
+        def delete_from_the_list(version):
+            self.client.post("/admin/songs/lyricversion/", {
+                "action": "delete_selected", "_selected_action": [version.pk], "post": "yes"})
+
+        for delete in (delete_one, delete_from_the_list):
+            with self.subTest(delete.__name__):
+                song = make_song(delete.__name__.replace("_", "-"))
+                other = LyricVersion.objects.create(song=song, owner=self.admin)
+                with self.captureOnCommitCallbacks(execute=True):
+                    delete(song.default_version)
+                song.refresh_from_db()
+                self.assertEqual(song.default_version, other)
+                with self.captureOnCommitCallbacks(execute=True):
+                    delete(other)  # the last one: the song stays, without words
+                song.refresh_from_db()
+                self.assertIsNone(song.default_version)
 
     def test_song_and_collection_lists_load(self):
         make_featured([make_song("pillow")])
