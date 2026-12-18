@@ -5,6 +5,7 @@ from django.core.exceptions import PermissionDenied
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.formats import date_format
 from django.views.decorators.http import require_POST
 
@@ -115,7 +116,7 @@ def song_info(song, version):
         ("notes", version.notes if version else "", None, "below"),
         ("contributed by", contributed_by, None, ""),
     ]
-    modified = date_format(song.updated_at, "F j, Y")
+    modified = date_format(timezone.localtime(song.updated_at), "F j, Y")
     if song.updated_by and song.updated_by.username != settings.SITE_OWNER_USERNAME:
         info.append(("last modified by", song.updated_by.username, modified, ""))
     else:

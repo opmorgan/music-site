@@ -1,3 +1,4 @@
+import datetime
 from unittest import mock
 
 from django.conf import settings
@@ -274,6 +275,12 @@ class SongPageTests(EditorTestCase):
         page = self.get("/songs/pillow/")
         self.assertRegex(page.content.decode(),
                          r'<dt>last modified by</dt> <dd>tester <span class="song-info__label">on</span> \w+ \d+, \d{4}</dd>')
+
+    def test_last_modified_is_the_date_in_the_sites_time_zone(self):
+        song = make_song("pillow")
+        evening = datetime.datetime(2026, 12, 17, 1, 30, tzinfo=datetime.timezone.utc)  # 8:30 pm in New York
+        Song.objects.filter(pk=song.pk).update(updated_at=evening)
+        self.assertContains(self.get("/songs/pillow/"), "<dt>last modified</dt> <dd>December 16, 2026</dd>")
 
     def test_contributed_by_is_added_by_or_else_the_owner(self):
         song = make_song("pillow")  # owned by "tester"
