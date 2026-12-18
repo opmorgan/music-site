@@ -2,13 +2,18 @@
 // background, so the Save button is only needed without this script.
 document.querySelectorAll(".song-collections").forEach((form) => {
   form.querySelector("button").hidden = true;
-  form.addEventListener("change", () => {
+  form.addEventListener("change", (event) => {
     fetch(form.action, {
       method: "POST",
       body: new FormData(form),
       headers: { "X-Requested-With": "fetch" },
     }).then((response) => {
-      if (!response.ok) form.submit();  // let the server say what went wrong
+      // 204 is saved. Anything else, such as the sign-in page (if they've
+      // signed out in another tab), isn't: let the server say what went wrong.
+      if (response.status !== 204) form.submit();
+    }, () => {
+      // No connection, so nothing was saved: undo the tick.
+      event.target.checked = !event.target.checked;
     });
   });
 });

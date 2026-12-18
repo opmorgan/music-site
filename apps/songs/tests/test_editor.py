@@ -348,6 +348,16 @@ class CollectionCheckboxTests(EditorTestCase):
         self.assertEqual(list(CollectionItem.objects.filter(song=song).values_list("collection", flat=True)),
                          [learn.pk])
 
+    def test_signing_in_to_save_them_leads_back_to_the_song_unchanged(self):
+        song = make_song("pillow")
+        url = "/songs/pillow/collections/"
+        learn = Collection.objects.personal(self.alice)["learn"]
+        learn.songs.add(song)
+        self.assertRedirects(self.post(url, {}), f"/accounts/login/?next={url}", fetch_redirect_response=False)
+        self.client.force_login(self.alice)
+        self.assertRedirects(self.get(url), "/songs/pillow/", fetch_redirect_response=False)
+        self.assertEqual(list(learn.songs.all()), [song])
+
     def test_only_superusers_change_the_featured_songs(self):
         make_song("pillow")
         featured = make_featured()

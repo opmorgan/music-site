@@ -7,7 +7,6 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
-from django.views.decorators.http import require_POST
 
 from apps.songbooks.models import FEATURED_SLUG, Collection, set_song_collections
 from apps.songbooks.views import collections_page_rows
@@ -205,11 +204,13 @@ def song_delete(request, slug, version_id=None):
 
 
 @login_required
-@require_POST
 def song_collections(request, slug):
-    """Put the song in the checked collections and take it out of the rest."""
+    """Put the song in the checked collections and take it out of the rest.
+    A GET (signing in after the session ran out leads here) just goes to the
+    song."""
     song = get_object_or_404(Song.objects.visible_to(request.user), slug=slug)
-    set_song_collections(song, Collection.objects.editable_by(request.user), request.POST.getlist("collection"))
+    if request.method == "POST":
+        set_song_collections(song, Collection.objects.editable_by(request.user), request.POST.getlist("collection"))
     # The page's script sends this in the background; without it, the form
     # posts and comes back to the song.
     if request.headers.get("X-Requested-With") == "fetch":
