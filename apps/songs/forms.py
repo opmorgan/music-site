@@ -90,6 +90,10 @@ class SongForm(forms.ModelForm):
         for name in VERSION_FIELDS:
             setattr(version, name, self.cleaned_data[name])
         version.save()
+        if "owner" in self.changed_data and "owner" in self.initial:
+            # The song's old owner hands over their versions of it too, as a
+            # version's owner is who can edit it.
+            song.versions.filter(owner=self.initial["owner"]).update(owner=song.owner)
         save_sections(version, self.cleaned_data["lyrics"])
         if song.default_version_id != version.pk:
             song.default_version = version

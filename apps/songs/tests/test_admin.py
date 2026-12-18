@@ -76,6 +76,15 @@ class SongAdminTests(TestCase):
         self.assertEqual(song.versions.count(), 1)
         self.assertGreater(song.updated_at, LONG_AGO)
 
+    def test_a_new_owner_gets_the_old_owners_versions(self):
+        song = make_song("pillow")
+        bob, carol = (get_user_model().objects.create_user(name) for name in ("bob", "carol"))
+        second = LyricVersion.objects.create(song=song, owner=song.owner)
+        carols = LyricVersion.objects.create(song=song, owner=carol)
+        self.post_song(f"/admin/songs/song/{song.pk}/change/", slug="pillow", owner=bob.pk)
+        self.assertEqual(dict(song.versions.values_list("pk", "owner")),
+                         {song.default_version_id: bob.pk, second.pk: bob.pk, carols.pk: carol.pk})
+
     def test_add_a_song_to_a_collection_from_its_page(self):
         featured = make_featured()
         response = self.post_song("/admin/songs/song/add/", **{
