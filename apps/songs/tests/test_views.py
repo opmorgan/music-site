@@ -52,6 +52,10 @@ class PageTests(TestCase):
         self.assertNotIn('href="/tags/">Collections</a></h2>', page)  # for users only
         self.assertIn("<title>Lyrics</title>", page)
 
+    def test_a_private_featured_collection_is_not_shown(self):
+        Collection.objects.filter(slug="featured").update(visibility=Visibility.PRIVATE)
+        self.assertNotContains(self.client.get("/"), "Featured songs")
+
     def test_recently_added_is_the_newest_songs_the_viewer_can_see(self):
         for i in range(HOME_RECENT + 1):
             make_song(f"song-{i}", f"Song {i}")

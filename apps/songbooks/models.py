@@ -29,8 +29,8 @@ class CollectionQuerySet(models.QuerySet):
         return self.filter(owner__username=settings.SITE_OWNER_USERNAME, visibility=Visibility.PUBLIC)
 
     def featured(self):
-        """The site's featured collection, or None."""
-        return self.filter(owner__username=settings.SITE_OWNER_USERNAME, slug=FEATURED_SLUG).first()
+        """The site's featured collection, or None (also if it's private)."""
+        return self.site().filter(slug=FEATURED_SLUG).first()
 
     def personal(self, user):
         """user's own collections (PERSONAL_COLLECTIONS), made if missing, by slug."""
