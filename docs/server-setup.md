@@ -152,7 +152,7 @@ server {
 
 - `proxy_pass`: send every request to gunicorn. This replaces the `root` and `try_files` lines that served the Hugo files.
 - `Host`: pass on the name the browser asked for. Django checks it against `DJANGO_ALLOWED_HOSTS`.
-- `X-Forwarded-For`: the visitor's address. gunicorn only sees nginx's (127.0.0.1), so this is how Django can know it, when a feature needs it.
+- `X-Forwarded-For`: the visitor's address. gunicorn only sees nginx's (127.0.0.1), so this is how Django knows it. allauth uses it (`ALLAUTH_TRUSTED_PROXY_COUNT`) to limit sign-ins, sign-ups and password resets per visitor.
 - `X-Forwarded-Proto`: whether the visitor used https. Django trusts it (`SECURE_PROXY_SSL_HEADER`) to know a request was secure, which login forms and secure cookies need.
 - `client_max_body_size`: the largest upload. The default, 1 MB, is too small for the PDFs a later feature will take.
 

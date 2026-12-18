@@ -51,6 +51,10 @@ LOGGING = {
 
 # nginx terminates TLS and sets X-Forwarded-Proto.
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+# nginx adds the visitor's address to the end of X-Forwarded-For. allauth
+# limits sign-ins, sign-ups and password resets by address; without this, all
+# visitors share nginx's.
+ALLAUTH_TRUSTED_PROXY_COUNT = 1
 # nginx redirects http to https (certbot sets that up), so Django doesn't
 # need to (W008). HSTS (W004) can be turned on later, in nginx or here,
 # once https has been solid for a while: browsers remember it.
