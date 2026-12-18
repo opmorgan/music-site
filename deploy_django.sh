@@ -112,18 +112,21 @@ fi
 step "Copying to $TARGET:$APP_ROOT/app/"
 # --delete removes files you deleted, except the excluded ones, which the
 # server makes itself. The list shows sent (<) and deleted files; the grep
-# hides folders whose only change is their time.
+# hides folders whose only change is their time. Finding nothing to show is
+# fine, so grep's exit status is ignored, but not rsync's: if the copy fails,
+# the deploy stops here.
+show_changes() { grep -v '^\.' || true; }
 rsync_args=(
   --recursive --links --times --perms --compress --delete
   --exclude=/build/pagefind/ --exclude=/build/pagefind-private/ --exclude=/staticfiles/ --exclude=__pycache__/
   --rsh="${SSH[*]}"
 )
 if [ "$DRY_RUN" = 1 ]; then
-  rsync "${rsync_args[@]}" --dry-run --itemize-changes "$STAGE/" "$TARGET:$APP_ROOT/app/" | grep -v '^\.' || true
+  rsync "${rsync_args[@]}" --dry-run --itemize-changes "$STAGE/" "$TARGET:$APP_ROOT/app/" | show_changes
   echo "Dry run: nothing changed."
   exit 0
 fi
-rsync "${rsync_args[@]}" --itemize-changes "$STAGE/" "$TARGET:$APP_ROOT/app/" | grep -v '^\.' || true
+rsync "${rsync_args[@]}" --itemize-changes "$STAGE/" "$TARGET:$APP_ROOT/app/" | show_changes
 
 step "Running post_deploy.sh on the server"
 post_args=("$APP_SERVICE")
