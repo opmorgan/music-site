@@ -2,12 +2,16 @@
 
 import re
 import smtplib
+import tempfile
+from pathlib import Path
+from unittest import mock
 
 from allauth.account.models import EmailAddress
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.core.mail.backends.base import BaseEmailBackend
+from django.forms import model_to_dict
 from django.test import TestCase, override_settings
 
 User = get_user_model()
@@ -127,3 +131,28 @@ class PasswordFormTests(TestCase):
         self.assertContains(page, 'class="errorlist')
         user.refresh_from_db()
         self.assertTrue(user.check_password("old pass phrase"))
+
+
+class UserAdminTests(TestCase):
+    def save_user(self, user, **changes):
+        """Submit user's page in the admin."""
+        data = {k: v for k, v in model_to_dict(user).items() if v not in (None, False)}
+        data.update(date_joined_0="2026-12-04", date_joined_1="12:00:00", **changes)
+        with mock.patch("apps.songs.search.rebuild_in_background") as rebuild, \
+                self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(f"/admin/accounts/user/{user.pk}/change/", data, HTTP_HOST="localhost")
+        self.assertEqual(response.status_code, 302)
+        return rebuild
+
+    def test_a_former_superuser_loses_their_private_search_index(self):
+        self.client.force_login(User.objects.create_superuser("admin"))
+        boss = User.objects.create_superuser("boss", password=PASSWORD)
+        with tempfile.TemporaryDirectory() as tmp, self.settings(PAGEFIND_PRIVATE_DIR=Path(tmp)):
+            index = Path(tmp, str(boss.pk))
+            index.mkdir()
+            self.save_user(boss, first_name="Bo").assert_not_called()
+            self.assertTrue(index.exists())  # nothing they may see has changed
+            self.save_user(boss, is_superuser="").assert_called_once_with({boss.pk})
+            self.assertFalse(index.exists())
+        boss.refresh_from_db()
+        self.assertFalse(boss.is_superuser)

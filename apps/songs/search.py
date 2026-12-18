@@ -178,6 +178,15 @@ def rebuild_after_commit(user_ids=None):
     transaction.on_commit(lambda: rebuild_in_background(user_ids))
 
 
+def reset_private_index(user_id):
+    """Remove a user's private index once the transaction commits, then
+    rebuild it. Call it after changing which songs they may see: the old
+    index is gone at once, even if the rebuild is slow or fails.
+    """
+    transaction.on_commit(lambda: shutil.rmtree(private_index_dir(user_id), ignore_errors=True))
+    rebuild_after_commit({user_id})
+
+
 def serve_index(request, path):
     """Serve a file of the search index, from /pagefind/."""
     return serve(request, path, document_root=settings.PAGEFIND_DIR)
