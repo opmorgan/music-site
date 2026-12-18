@@ -166,9 +166,13 @@ def song_edit(request, slug=None, version_id=None):
 
 
 def can_delete(user, song, version):
-    """Whether user may delete this version of song: its owner may, and so
-    may whoever may edit the song itself."""
-    return can_edit(user, song.owner_id) or (version is not None and can_edit(user, version.owner_id))
+    """Whether user may delete this version of song: whoever may edit the
+    song itself may, and so may the version's owner, unless it's the only
+    version (the song would go with it)."""
+    if can_edit(user, song.owner_id):
+        return True
+    return (version is not None and can_edit(user, version.owner_id)
+            and song.versions.exclude(pk=version.pk).exists())
 
 
 @login_required

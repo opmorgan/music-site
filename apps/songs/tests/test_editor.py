@@ -229,6 +229,14 @@ class DeleteSongTests(EditorTestCase):
         self.assertFalse(LyricVersion.objects.filter(pk=theirs.pk).exists())
         self.assertTrue(Song.objects.filter(slug="pillow").exists())
 
+    def test_a_version_owner_cannot_delete_someone_elses_song(self):
+        bob = User.objects.create_user("bob")
+        LyricVersion.objects.filter(song=self.song).update(owner=bob)  # the only version
+        self.client.force_login(bob)
+        self.assertNotContains(self.get("/songs/pillow/edit/"), "editor__delete")
+        self.assertEqual(self.post("/songs/pillow/delete/", {}).status_code, 403)
+        self.assertTrue(Song.objects.filter(slug="pillow").exists())
+
     def test_no_one_else_deletes_it(self):
         bob = User.objects.create_user("bob")
         self.assertRedirects(self.post("/songs/pillow/delete/", {}),
