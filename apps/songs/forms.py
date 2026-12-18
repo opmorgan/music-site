@@ -61,6 +61,10 @@ class LyricVersionForm(forms.ModelForm):
         save_sections(self.instance, self.cleaned_data["lyrics"])
 
 
+# Slugs that would collide with other URLs under /songs/.
+RESERVED_SLUGS = {"new", "public", "recent"}
+
+
 def _version_field(name):
     return LyricVersion._meta.get_field(name).formfield()
 
@@ -84,6 +88,12 @@ class SongForm(forms.ModelForm):
             self.initial.update({f: getattr(version, f) for f in VERSION_FIELDS})
             self.initial["lyrics"] = format_lyrics(version.sections.all())
 
+    def clean_slug(self):
+        slug = self.cleaned_data["slug"]
+        if slug in RESERVED_SLUGS:
+            raise forms.ValidationError("Reserved song name")
+        return slug
+
     def save_version(self):
         song = self.instance
         version = song.default_version or LyricVersion(song=song, owner=song.owner)
@@ -98,10 +108,6 @@ class SongForm(forms.ModelForm):
         if song.default_version_id != version.pk:
             song.default_version = version
             song.save(update_fields=["default_version"])
-
-
-# Slugs that would collide with other URLs under /songs/.
-RESERVED_SLUGS = {"new", "public", "recent"}
 
 
 def unique_slug(title):
