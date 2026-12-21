@@ -23,6 +23,11 @@ DEFAULT_COLLECTIONS = {
 # only public songs go in it: a song that is made private leaves it
 # (Song.save).
 FEATURED_SLUG = "featured"
+FEATURED_PUBLIC_ONLY = "Only Public charts can be featured"
+
+# Slugs no collection gets: they'd collide with other URLs under /tags/,
+# or with featured.
+RESERVED_SLUGS = {"new", "manage", FEATURED_SLUG}
 
 
 class CollectionQuerySet(models.QuerySet):
@@ -111,24 +116,36 @@ class CollectionItem(models.Model):
         # For the admin, where song may be a new song, not yet saved.
         song = getattr(self, "song", None)
         if self.collection_id and song and self.collection.is_featured and song.visibility != Visibility.PUBLIC:
-            raise ValidationError("Only Public charts can be featured")
+            raise ValidationError(FEATURED_PUBLIC_ONLY)
+
+
+def can_hold(collection, song):
+    """Only a public song goes in featured."""
+    return song.visibility == Visibility.PUBLIC or not collection.is_featured
+
+
+def add_song(collection, song):
+    """Put song at the end of collection, unless it's there already."""
+    if not collection.items.filter(song=song).exists():
+        last = collection.items.order_by("-order").values_list("order", flat=True).first()
+        CollectionItem.objects.create(collection=collection, song=song, order=(last or 0) + 1)
+        collection.save(update_fields=["updated_at"])
+
+
+def remove_song(collection, song_id):
+    if collection.items.filter(song_id=song_id).delete()[0]:
+        collection.save(update_fields=["updated_at"])
 
 
 def set_song_collections(song, collections, checked):
     """Put song in the collections (of those given) whose pks are in checked,
-    and take it out of the rest. Only a public song goes in featured."""
+    and take it out of the rest."""
     checked = {str(pk) for pk in checked}
     for collection in collections:
-        item = CollectionItem.objects.filter(collection=collection, song=song)
-        wanted = str(collection.pk) in checked and (song.visibility == Visibility.PUBLIC or not collection.is_featured)
-        if wanted and not item.exists():
-            last = collection.items.order_by("-order").values_list("order", flat=True).first()
-            CollectionItem.objects.create(collection=collection, song=song, order=(last or 0) + 1)
-        elif not wanted and item.exists():
-            item.delete()
+        if str(collection.pk) in checked and can_hold(collection, song):
+            add_song(collection, song)
         else:
-            continue
-        collection.save(update_fields=["updated_at"])
+            remove_song(collection, song.pk)
 
 
 def create_default_collections(user):

@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Manage collections | {% endblock %}
+
+{% block main %}
+{% comment %}
+The user's collections, to rename, put in order or delete
+(apps.songbooks.views.collection_manage). Without JavaScript, the order is
+a number beside each name; with it (js/collection_manage.js), the numbers
+are hidden and the arrows move the rows.
+{% endcomment %}
+<form class="editor" method="post">
+  {% csrf_token %}
+  {{ formset.management_form }}
+  <h1 class="list-header">Manage collections</h1>
+  {{ formset.non_form_errors }}
+  <ol class="manage-collections">
+    {% for form in formset %}
+    <li>
+      {{ form.id }}
+      <input class="manage-collections__order" type="number" name="{{ form.ORDER.html_name }}"
+             value="{{ form.ORDER.value|default:'' }}" aria-label="{{ form.ORDER.label }}">
+      <input type="text" name="{{ form.name.html_name }}" value="{{ form.name.value|default:'' }}"
+             aria-label="{{ form.name.label }}" maxlength="200" required>
+      <button type="button" class="manage-collections__move" data-move="-1" aria-label="Move collection up" hidden>↑</button>
+      <button type="button" class="manage-collections__move" data-move="1" aria-label="Move collection down" hidden>↓</button>
+      <a href="{% url 'collection_delete' form.instance.pk %}?from=manage">Delete</a>
+      {{ form.name.errors }}
+    </li>
+    {% endfor %}
+  </ol>
+  <div class="editor__actions">
+    <button type="submit" class="button-primary">Save</button>
+    <a href="{% url 'collection_list' %}">Cancel</a>
+  </div>
+</form>
+<script src="{% static 'js/collection_manage.js' %}" defer></script>
+{% endblock %}

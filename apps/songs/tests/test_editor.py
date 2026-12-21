@@ -34,8 +34,11 @@ class EditorTestCase(TestCase):
 
 
 class AddSongTests(EditorTestCase):
-    def test_the_plus_is_in_the_navbar_and_asks_visitors_to_log_in(self):
-        self.assertContains(self.get("/"), 'class="navbar__add" href="/songs/new/"')
+    def test_the_plus_menu_is_in_the_navbar_and_asks_visitors_to_log_in(self):
+        page = self.get("/").content.decode()
+        menu = page[page.index('<details class="navbar__add hover-menu">'):page.index("</details>")]
+        self.assertIn('<a href="/songs/new/">Add new song</a>', menu)
+        self.assertIn('<a href="/tags/new/">Add new collection</a>', menu)
         response = self.get("/songs/new/")
         self.assertRedirects(response, "/accounts/login/?next=/songs/new/", fetch_redirect_response=False)
 

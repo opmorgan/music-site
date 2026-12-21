@@ -4,7 +4,7 @@ from django import forms
 from django.db import transaction
 from django.utils.text import slugify
 
-from apps.songbooks.models import Collection, set_song_collections
+from apps.songbooks.models import FEATURED_PUBLIC_ONLY, Collection, set_song_collections
 
 from .models import LyricVersion, Section, Song, Visibility, can_change_visibility, can_edit_lyrics
 from .song_format import format_lyrics, parse_lyrics
@@ -105,10 +105,11 @@ class SongForm(forms.ModelForm):
             song.save(update_fields=["default_version"])
 
 
-def unique_slug(title):
-    base = slugify(title)[:190] or "song"
+def unique_slug(title, taken=Song.objects, reserved=RESERVED_SLUGS, fallback="song"):
+    """A slug for title that isn't reserved or already used in taken (a queryset)."""
+    base = slugify(title)[:190] or fallback
     slug, n = base, 1
-    while slug in RESERVED_SLUGS or Song.objects.filter(slug=slug).exists():
+    while slug in reserved or taken.filter(slug=slug).exists():
         n += 1
         slug = f"{base}-{n}"
     return slug
@@ -169,7 +170,7 @@ class EditorForm(forms.Form):
         data = super().clean()
         visibility = data.get("visibility", self.song.visibility if self.song else None)
         if visibility != Visibility.PUBLIC and any(c.is_featured for c in data.get("collections", [])):
-            self.add_error("collections", "Only Public charts can be featured")
+            self.add_error("collections", FEATURED_PUBLIC_ONLY)
         return data
 
     def detail_fields(self):

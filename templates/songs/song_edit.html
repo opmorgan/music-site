@@ -34,7 +34,7 @@ the page shows them. Without the script it is a plain form.
   (where it opens and closes; here it's always open).
   {% endcomment %}
   <div class="section-break section-break--open" aria-hidden="true">
-    <span class="section-break__line"></span><span class="section-break__mark">§</span><span class="section-break__line"></span>
+    {% include "partials/section_break.html" %}
   </div>
   <div class="editor__details">
     {% for field in form.detail_fields %}

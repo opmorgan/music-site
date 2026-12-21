@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{% if collection %}{{ collection.name }}{% else %}Add collection{% endif %} | {% endblock %}
+
+{% block main %}
+{% comment %}
+The collection editor, which looks like the song editor: the name like the
+page's heading; then, once the collection is saved, a search box whose
+results each have a + that adds the song, and the songs, each with a −
+that takes it out. Adding and taking out save at once, in the songs form
+(js/collection_editor.js); the rest waits for Save. Without the script
+there is no search box, and − posts the songs form and comes back here.
+{% endcomment %}
+{% if collection %}
+<form id="collection-songs" method="post" action="{% url 'collection_songs' collection.pk %}">{% csrf_token %}</form>
+{% endif %}
+<form class="editor" method="post">
+  {% csrf_token %}
+  {{ form.name.errors }}
+  <input class="editor__title" type="text" name="{{ form.name.html_name }}" value="{{ form.name.value|default:'' }}"
+         placeholder="{{ form.name.label }}" aria-label="{{ form.name.label }}" maxlength="200" required
+         {% if not collection %}autofocus{% endif %}>
+
+  {% if collection %}
+  {% comment %}
+  The header's search box (js/search.js), in pick mode: each result is a
+  link, opening in a new tab, and a button from the template here.
+  {% endcomment %}
+  <div class="nav-search collection-search" hidden>
+    <pagefind-searchbox data-bundle-path="/pagefind/" data-base-url="/" data-pick{% if private_search_index %} data-private-bundle-path="/pagefind-private/"{% endif %}>
+      <div class="pf-searchbox">
+        <div class="pf-searchbox-input-wrapper">
+          <input id="collection-search-input" class="pf-searchbox-input" type="text" role="combobox"
+                 aria-label="search for lyrics to add to collection" aria-autocomplete="list" aria-controls="collection-search-results"
+                 aria-expanded="false" autocomplete="off" autocapitalize="none" placeholder="search for lyrics to add to collection">
+        </div>
+        <div class="pf-searchbox-dropdown">
+          <div id="collection-search-results" class="pf-searchbox-results" role="listbox" aria-label="Collection search results"></div>
+          <div class="pf-searchbox-status" hidden></div>
+        </div>
+      </div>
+      <div aria-live="polite" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;"></div>
+      <template class="pick-button">
+        <button type="button" class="pick-button" data-label-add="Add song to collection" data-label-added="Song already in collection"></button>
+      </template>
+    </pagefind-searchbox>
+  </div>
+  <ul class="collection-songs">
+    {% for song in songs %}
+    {% include "songbooks/collection_song.html" %}
+    {% endfor %}
+  </ul>
+  {% comment %}A row for a song the search box adds.{% endcomment %}
+  <template class="collection-song">{% include "songbooks/collection_song.html" with song=None %}</template>
+  {% endif %}
+
+  <div class="section-break section-break--open" aria-hidden="true">{% include "partials/section_break.html" %}</div>
+  <div class="editor__details">
+    <label class="editor__field">
+      <span>{{ form.description.label }}</span>
+      {{ form.description }}
+    </label>
+    {{ form.description.errors }}
+    <div class="editor__field" role="radiogroup" aria-labelledby="visibility-label">
+      <span id="visibility-label">{{ form.visibility.label }}</span>
+      <div class="editor__choices">
+        {% for choice in form.visibility %}<label>{{ choice.tag }} {{ choice.choice_label }}</label>{% endfor %}
+      </div>
+    </div>
+    {{ form.visibility.errors }}
+  </div>
+
+  <div class="editor__actions">
+    <button type="submit" class="button-primary">Save</button>
+    <a href="{{ cancel_url }}">Cancel</a>
+    {% if can_delete %}<a class="editor__delete" href="{% url 'collection_delete' collection.pk %}">Delete</a>{% endif %}
+  </div>
+</form>
+{% if collection %}
+<script src="{% static 'js/collection_editor.js' %}" defer></script>
+{% endif %}
+{% endblock %}

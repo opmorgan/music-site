@@ -187,7 +187,8 @@ h2 { font-size: 1.2rem; }
 }
 /* The list hangs from the navbar's bottom edge (its border, on body >
    header, under the list's top border), lined up with its right edge. */
-.navbar .account-menu ul {
+.navbar .account-menu ul,
+.navbar__add ul {
   position: absolute;
   top: 100%;
   right: 1rem;
@@ -571,19 +572,24 @@ input[type="radio"]:focus-visible { outline: 1px solid var(--text-black); outlin
 }
 
 
-/* ---------- Add song (+) in the navbar ---------- */
-/* Drawn like the hamburger (.menu-button): the same 30px box, 20px lines,
-   2px thick. */
+/* ---------- The + menu in the navbar (add a song or a collection) ---------- */
+/* Its name is drawn like the hamburger (.menu-button): the same 30px box,
+   20px lines, 2px thick. Its list hangs like the account menu's. */
 .navbar__add {
   order: 2;                   /* after the menu on wide screens */
-  position: relative;
   flex: none;
+}
+.navbar__add summary {
+  list-style: none;
+  position: relative;
   width: 30px;
   height: 30px;
   color: var(--text-black);
+  cursor: pointer;
 }
-.navbar__add::before,
-.navbar__add::after {
+.navbar__add summary::-webkit-details-marker { display: none; }
+.navbar__add summary::before,
+.navbar__add summary::after {
   content: "";
   position: absolute;
   left: 5px;
@@ -592,8 +598,16 @@ input[type="radio"]:focus-visible { outline: 1px solid var(--text-black); outlin
   height: 2px;
   background: currentColor;
 }
-.navbar__add::after { transform: rotate(90deg); }
-.navbar__add:hover { text-decoration: none; color: var(--text-red); }
+.navbar__add summary::after { transform: rotate(90deg); }
+.navbar__add summary:hover,
+.navbar__add[open] summary { color: var(--text-red); }
+.navbar__add ul {
+  display: flex;
+  list-style: none;
+  margin: 0;
+}
+.navbar__add a { color: var(--text-black); }
+.navbar__add a:hover { text-decoration-thickness: 2px; }
 .navbar nav { order: 1; }
 @media (max-width: 500px) {
   .navbar__add { order: 0; } /* stays in the bar, next to the menu button */
@@ -718,7 +732,7 @@ input[type="radio"]:focus-visible { outline: 1px solid var(--text-black); outlin
 
 
 /* ---------- Song editor ---------- */
-.editor input:not([type="checkbox"], [type="radio"]),
+.editor input:not([type="checkbox"], [type="radio"], .pf-searchbox-input),
 .editor textarea {
   font: inherit;
   color: inherit;
@@ -972,3 +986,65 @@ input[type="radio"]:focus-visible { outline: 1px solid var(--text-black); outlin
 .account__actions { display: flex; align-items: baseline; gap: 1.5rem; }
 .account .errorlist { color: var(--text-red); font-size: 0.85rem; padding-left: 0; list-style: none; }
 .footer-row { display: flex; justify-content: center; width: 100%; }
+
+
+/* ---------- Collections: their pages, the editor, Manage collections ---------- */
+/* The Collections page's closed menu: New collection, Manage collections. */
+.more-links a { display: block; margin-bottom: 0.3rem; }
+.more-links__plus { display: inline-block; width: 1em; }
+/* The editor's search box, under the name, as wide as the column. */
+.collection-search { margin-bottom: 1rem; }
+/* In it, each result is the song's link, then + (or ✓, already in). */
+:is(*, #\#):is(*, #\#):is(*, #\#) .nav-search .pf-searchbox-result--pick {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+}
+.pf-searchbox-result--pick > a { flex: 1; min-width: 0; color: inherit; text-decoration: none; }
+.pick-button,
+.collection-songs button,
+.manage-collections button {
+  flex: none;
+  font: inherit;
+  font-size: 1.2rem;
+  line-height: 1;
+  color: var(--text-red);
+  background: none;
+  border: 0;
+  padding: 0 0.3rem;
+  cursor: pointer;
+}
+.pick-button:disabled { color: var(--text-light-gray); cursor: default; }
+/* The songs in it, each with − to take it out. */
+.collection-songs {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+}
+.collection-songs li {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 0.2rem 0;
+}
+.collection-songs a { flex: 1; min-width: 0; }
+.collection-songs button { color: var(--text-light-gray); }
+.collection-songs button:hover { color: var(--text-red); }
+/* Manage collections: a row each: order (or arrows), name, Delete. */
+.manage-collections {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.manage-collections li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.6rem;
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--line-gray);
+}
+.manage-collections input[type="text"] { flex: 1; min-width: 8rem; }
+.manage-collections .manage-collections__order { width: 3rem; flex: none; }
+.manage-collections a { font-size: 0.85rem; color: var(--text-light-gray); }
+.manage-collections .errorlist { flex-basis: 100%; margin: 0; }

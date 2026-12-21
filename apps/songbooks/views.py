@@ -1,11 +1,17 @@
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import redirect_to_login
-from django.http import Http404
+from django.db.models import Max
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
+from apps.songs.forms import unique_slug
 from apps.songs.models import Song, Visibility
 
-from .models import DEFAULT_COLLECTIONS, FEATURED_SLUG, Collection
+from .forms import CollectionForm, ManageCollectionsFormSet
+from .models import (DEFAULT_COLLECTIONS, FEATURED_PUBLIC_ONLY, FEATURED_SLUG, RESERVED_SLUGS, Collection, add_song, can_hold,
+                     remove_song)
 
 
 def collection_row(collection, user, url=None):
@@ -51,8 +57,12 @@ def collection_list(request):
 
 
 def show_collection(request, collection):
-    return render(request, "songbooks/collection_detail.html",
-                  {"collection": collection, "songs": collection.songs_for(request.user)})
+    editable = Collection.objects.editable_by(request.user).filter(pk=collection.pk).exists()
+    return render(request, "songbooks/collection_detail.html", {
+        "collection": collection,
+        "songs": collection.songs_for(request.user),
+        "edit_url": reverse("collection_edit", args=[collection.pk]) if editable else "",
+    })
 
 
 def collection_detail(request, slug):
@@ -78,3 +88,91 @@ def user_collection(request, username, slug):
     if collection.visibility != Visibility.PUBLIC and collection.owner != request.user:
         raise Http404
     return show_collection(request, collection)
+
+
+def editable_collection(request, pk):
+    return get_object_or_404(Collection.objects.editable_by(request.user), pk=pk)
+
+
+@login_required
+def collection_edit(request, pk=None):
+    """/tags/new/ (from the + menu and the Collections page) and
+    /tags/<pk>/edit/: the collection's name, description and visibility.
+    A new collection is saved before songs go in: saving it comes back here,
+    where the search box adds songs (collection_songs)."""
+    collection = editable_collection(request, pk) if pk else Collection(owner=request.user)
+    form = CollectionForm(request.POST or None, instance=collection)
+    if request.method == "POST" and form.is_valid():
+        if pk:
+            form.save()
+            return redirect(collection)
+        collection = form.save(commit=False)
+        collection.slug = unique_slug(collection.name, request.user.collections, RESERVED_SLUGS, "collection")
+        collection.order = (request.user.collections.aggregate(m=Max("order"))["m"] or 0) + 1
+        collection.save()
+        return redirect("collection_edit", collection.pk)
+    return render(request, "songbooks/collection_edit.html", {
+        "form": form,
+        "collection": collection if pk else None,
+        "songs": collection.songs_for(request.user) if pk else [],
+        "cancel_url": collection.get_absolute_url() if pk else reverse("collection_list"),
+        "can_delete": pk and not collection.is_featured,
+    })
+
+
+@login_required
+def collection_songs(request, pk):
+    """/tags/<pk>/songs/, from the collection editor: POST add=<song pk>
+    or remove=<song pk>. The editor's script sends it in the background and
+    gets 204; without it, the form posts and comes back to the editor."""
+    collection = editable_collection(request, pk)
+    if request.method == "POST":
+        if "add" in request.POST:
+            song = get_object_or_404(Song.objects.visible_to(request.user), pk=_pk(request.POST["add"]))
+            if not can_hold(collection, song):
+                messages.error(request, FEATURED_PUBLIC_ONLY)
+                return redirect("collection_edit", pk)
+            add_song(collection, song)
+        elif "remove" in request.POST:
+            remove_song(collection, _pk(request.POST["remove"]))
+    if request.headers.get("X-Requested-With") == "fetch":
+        return HttpResponse(status=204)
+    return redirect("collection_edit", pk)
+
+
+def _pk(value):
+    if not value.isdigit():
+        raise Http404
+    return int(value)
+
+
+@login_required
+def collection_delete(request, pk):
+    """/tags/<pk>/delete/, from the editor and Manage collections: asks,
+    then (on POST) deletes the collection. Its songs stay. Featured can't be
+    deleted: the home page shows it."""
+    collection = editable_collection(request, pk)
+    if collection.is_featured:
+        raise Http404
+    # Back where they came from: the editor, or Manage collections.
+    from_manage = request.GET.get("from") == "manage"
+    back = reverse("collection_manage") if from_manage else reverse("collection_edit", args=[pk])
+    if request.method == "POST":
+        collection.delete()
+        return redirect("collection_manage" if from_manage else "collection_list")
+    return render(request, "songbooks/collection_delete.html", {"collection": collection, "cancel_url": back})
+
+
+@login_required
+def collection_manage(request):
+    """/tags/manage/ (Manage collections, on the Collections page): the
+    user's collections, to rename and put in order."""
+    formset = ManageCollectionsFormSet(request.POST or None, queryset=request.user.collections.all())
+    if request.method == "POST" and formset.is_valid():
+        # Only the user's own: a form for any other collection (not in the
+        # queryset) comes back as a new, empty one.
+        for order, form in enumerate(f for f in formset.ordered_forms if f.instance.pk):
+            form.instance.order = order
+            form.save()
+        return redirect("collection_list")
+    return render(request, "songbooks/collection_manage.html", {"formset": formset})

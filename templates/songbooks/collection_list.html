@@ -5,4 +5,17 @@
 {% block main %}
 <h1 class="list-header">Collections</h1>
 {% include "partials/collection_list.html" %}
+{% comment %}
+For users, a closed section break, as on the song page, with the links to
+make a collection and to manage theirs.
+{% endcomment %}
+{% if user.is_authenticated %}
+<details class="song-more">
+  <summary class="section-break">{% include "partials/section_break.html" %}</summary>
+  <div class="song-more__body more-links">
+    <a href="{% url 'collection_new' %}"><span class="more-links__plus" aria-hidden="true">+</span> New collection</a>
+    <a href="{% url 'collection_manage' %}">Manage collections</a>
+  </div>
+</details>
+{% endif %}
 {% endblock %}
