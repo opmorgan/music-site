@@ -806,7 +806,6 @@ input[type="radio"]:focus-visible { outline: 1px solid var(--text-black); outlin
   inset: 0 auto 0 -0.75rem;
   border-left: 1px solid var(--line-gray);
 }
-.editor__error { color: var(--text-red); }
 
 /* Written by, performed by, source, notes (in the song page's order),
    visibility, collections: small, under the section break, on its tinted

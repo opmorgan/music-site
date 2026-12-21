@@ -4,34 +4,32 @@
 // so typing, undo and paste work as usual.
 //
 // The section rules match apps/songs/song_format.py: a blank line ends a
-// stanza, and a stanza with no header starts as a verse.
+// stanza, and [any label] starts a section. Capitals don't matter.
 
-const HEADER_RE = /^\[([^\[\]]*)\]$/;
-const SET_OFF_TYPES = new Set(["chorus", "prechorus", "postchorus", "refrain"]);
+const HEADER_RE = /^\[\s*([^\[\]\s][^\[\]]*)\]$/;
+// As is_set_off() in song_format.py: any chorus (such as prechorus) and refrain.
+const isSetOff = (label) => label.includes("chorus") || label === "refrain";
 
 const form = document.querySelector(".editor");
 const box = form.querySelector(".editor__lyrics");
 const textarea = box.querySelector("textarea");
 const backdrop = box.querySelector(".editor__backdrop");
-// Lines the server found problems on, marked until the first edit.
-let errorLines = new Set(box.dataset.errorLines.split(",").filter(Boolean).map(Number));
 
 function paint() {
   backdrop.replaceChildren();
-  let type = null;
-  textarea.value.split("\n").forEach((raw, i) => {
+  let label = null;
+  textarea.value.split("\n").forEach((raw) => {
     const line = document.createElement("div");
     const header = raw.trim().match(HEADER_RE);
     line.textContent = raw || " ";
     if (!raw.trim()) {
-      type = null;
+      label = null;
     } else if (header) {
-      type = header[1];
+      label = header[1].trim().toLowerCase();
       line.className = "editor__header";
-    } else if (SET_OFF_TYPES.has(type)) {
+    } else if (label && isSetOff(label)) {
       line.className = "editor__set-off";
     }
-    if (errorLines.has(i + 1)) line.classList.add("editor__error");
     backdrop.append(line);
   });
 }
@@ -127,7 +125,6 @@ if (featured) {
 
 let dirty = false;
 textarea.addEventListener("input", () => {
-  errorLines = new Set();
   paint();
   fit(textarea);
 });

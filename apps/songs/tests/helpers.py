@@ -12,7 +12,7 @@ def make_song(slug, title=None, sections=(("verse", "A line"),), visibility=Visi
     song.default_version = LyricVersion.objects.create(song=song, owner=owner)
     song.save()
     Section.objects.bulk_create(
-        Section(version=song.default_version, order=i, type=t, text=text, is_repeat=not text)
+        Section(version=song.default_version, order=i, type=t, text=text)
         for i, (t, text) in enumerate(sections)
     )
     return song

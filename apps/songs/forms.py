@@ -26,19 +26,14 @@ class LyricsField(forms.CharField):
         )
 
     def clean(self, value):
-        sections, errors = parse_lyrics(super().clean(value).replace("\r\n", "\n"))
-        # For the editor, which marks these lines.
-        self.error_lines = [e.line for e in errors]
-        if errors:
-            raise forms.ValidationError([f"Line {e.line}: {e.message}" for e in errors])
-        return sections
+        return parse_lyrics(super().clean(value).replace("\r\n", "\n"))
 
 
 def save_sections(version, sections):
     """Replace version's sections with parsed sections."""
     version.sections.all().delete()
     Section.objects.bulk_create(
-        Section(version=version, order=i, type=s.type, text="\n".join(s.lines), is_repeat=s.is_repeat,
+        Section(version=version, order=i, type=s.type, text="\n".join(s.lines),
                 joins_previous=s.joins_previous)
         for i, s in enumerate(sections)
     )
@@ -181,10 +176,6 @@ class EditorForm(forms.Form):
         song_fields = [self["written_by"]] if "written_by" in self.fields else []
         # The order the song page's details show them in (views.song_info).
         return [*song_fields, self["performed_by"], self["source"], self["notes"]]
-
-    @property
-    def error_lines(self):
-        return getattr(self.fields["lyrics"], "error_lines", [])
 
     @transaction.atomic
     def save(self):

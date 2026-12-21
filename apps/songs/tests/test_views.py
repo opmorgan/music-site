@@ -155,13 +155,14 @@ class PageTests(TestCase):
     def test_song_page(self):
         make_song("test-song", "Test Song", [
             ("verse", "Verse one"), ("chorus", "The chorus"), ("verse", "Verse two"), ("chorus", ""),
-            ("refrain", "A refrain"),
+            ("Refrain", "A refrain"), ("bridge", "The bridge"),
         ])
         response = self.client.get("/songs/test-song/")
         self.assertContains(response, "<title>Test Song | Lyrics</title>")
-        self.assertContains(response, '<div class="lyrics-block chorus">', count=1)
-        self.assertContains(response, '<div class="lyrics-block chorus repeat" data-pagefind-ignore>', count=1)
-        self.assertContains(response, '<div class="lyrics-block refrain">', count=1)
+        self.assertContains(response, '<div class="lyrics-block">', count=3)
+        self.assertContains(response, '<div class="lyrics-block set-off">', count=2)
+        self.assertContains(response, '<div class="lyrics-block set-off" data-pagefind-ignore>', count=1)
+        self.assertContains(response, '<span class="lyric-line">The chorus</span>', count=2)
 
     def test_menu_item_is_active_on_its_own_page(self):
         self.client.force_login(self.alice)

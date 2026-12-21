@@ -4,7 +4,7 @@ from django.db.models import Exists, OuterRef, Q
 from django.urls import reverse
 from django.utils import timezone
 
-from .song_format import REPEATABLE_TYPES, SECTION_TYPES, preview_text
+from .song_format import preview_text
 
 
 class Visibility(models.TextChoices):
@@ -192,16 +192,14 @@ class LyricVersion(models.Model):
         return reverse("version_delete", args=[self.song.slug, self.pk])
 
 
-SECTION_TYPE_CHOICES = [(t, t) for t in SECTION_TYPES]
-
-
 class Section(models.Model):
 
     version = models.ForeignKey(LyricVersion, on_delete=models.CASCADE, related_name="sections")
     order = models.PositiveIntegerField()
-    type = models.CharField(max_length=20, choices=SECTION_TYPE_CHOICES)
+    # The label, as typed: anything, or empty for none (see song_format.py).
+    type = models.TextField(blank=True)
+    # Empty for a repeat of the first section with the same label.
     text = models.TextField(blank=True, help_text="One lyric line per line.")
-    is_repeat = models.BooleanField(default=False)
     # Shown together with the section before it, as one stanza (in the
     # text, no blank line between them).
     joins_previous = models.BooleanField(default=False)
@@ -210,21 +208,10 @@ class Section(models.Model):
         ordering = ["version", "order"]
         constraints = [
             models.UniqueConstraint(fields=["version", "order"], name="section_order_unique"),
-            models.UniqueConstraint(
-                fields=["version", "type"],
-                condition=Q(is_repeat=False, type__in=sorted(REPEATABLE_TYPES)),
-                name="section_one_written_chorus",
-                violation_error_message="A chorus, prechorus or postchorus is written out only once per version.",
-            ),
-            models.CheckConstraint(
-                condition=Q(is_repeat=False) | Q(type__in=sorted(REPEATABLE_TYPES), text=""),
-                name="section_repeat_is_empty_chorus",
-                violation_error_message="Only an empty chorus, prechorus or postchorus can be a repeat.",
-            ),
         ]
 
     def __str__(self):
-        return f"{self.version} [{self.type}]{' (repeat)' if self.is_repeat else ''}"
+        return f"{self.version} [{self.type}]{'' if self.text else ' (repeat)'}"
 
     @property
     def lines(self):

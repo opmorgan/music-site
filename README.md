@@ -28,7 +28,7 @@ uv run python manage.py build_search_index
 
 Anyone can sign up (`/accounts/signup/`) and add songs with the **+** in the menu. On a song's page, the **⋯** under the lyrics opens a menu with an edit link, for songs you own, and the collections you can add it to. The editor and the admin take lyrics in the same format. Staff can also edit the site's own songs and collections (those owned by the `site` account).
 
-In the admin, open a song (or **Add song**). The **Lyrics** box takes the whole song as text, in stanzas separated by blank lines. A stanza with no header is a verse. A line with only `[type]` on it starts a section of that type; with no blank line before it, the section joins the stanza above, like the refrains here:
+In the admin, open a song (or **Add song**). The **Lyrics** box takes the whole song as text, in stanzas separated by blank lines. A line with only `[label]` on it starts a section with that label; with no blank line before it, the section joins the stanza above, like the refrains here:
 
 ```
 Send me the pillow that you dream on
@@ -44,12 +44,11 @@ Send me the pillow that you dream on
 Maybe time will let our dreams come true
 ```
 
-- The section types are `verse`, `chorus`, `prechorus`, `postchorus` and `refrain`.
-- Write out a `chorus`, `prechorus` or `postchorus` only once. To repeat it, write its header with no lines under it. The page shows the word "chorus" in its place.
-- Use `refrain` for a part that comes back with words that change. Write out each refrain in full. Refrains look the same as choruses.
+- A label can be anything: `[verse]`, `[bridge]`, `[a]`. Capitals don't matter. The page doesn't show labels, but sections labeled `refrain`, or with `chorus` anywhere in the label (`prechorus`), are grey with a line beside them.
+- To repeat a section, write its header with no lines under it. The page shows a copy of the first section written out with that label. If there isn't one, it shows the label itself.
 - HTML comments (`<!-- ... -->`) are ignored.
 
-If the lyrics break a rule, the page says which line and saves nothing. The full rules are in `apps/songs/song_format.py`.
+The full rules are in `apps/songs/song_format.py`.
 
 - **New songs start as private.** Set Visibility to Public to show one on the site.
 - **Learn, Review and the featured list are collections.** Add a song to one at the bottom of its page, or open the collection under Collections.

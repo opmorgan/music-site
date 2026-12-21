@@ -1,11 +1,5 @@
-.lyrics-block.verse {
-    /* font-weight: 400; */
-}
-
-.lyrics-block.chorus,
-.lyrics-block.prechorus,
-.lyrics-block.postchorus,
-.lyrics-block.refrain  {
+/* Choruses and refrains. */
+.lyrics-block.set-off {
     font-style: normal;
     color: var(--text-light-gray);
     padding-left: 1rem;

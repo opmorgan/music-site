@@ -52,18 +52,10 @@ class AddSongTests(EditorTestCase):
         self.assertRedirects(response, "/songs/send-me-the-pillow-2/", fetch_redirect_response=False)
         self.assertEqual(song.visibility, Visibility.PRIVATE)
         self.assertEqual(song.default_version.owner, self.alice)
-        self.assertEqual([(s.type, s.is_repeat) for s in song.sections],
-                         [("verse", False), ("chorus", False), ("chorus", True)])
+        self.assertEqual([(s.type, s.text) for s in song.sections],
+                         [("verse", "Send me the pillow"), ("chorus", "That you dream on"), ("chorus", "")])
         self.assertEqual(list(learn.songs.all()), [song])
         self.rebuild.assert_called_once()
-
-    def test_bad_lyrics_show_their_line_numbers_and_save_nothing(self):
-        self.client.force_login(self.alice)
-        response = self.save_song("/songs/new/", title="Bad", lyrics="no header\n[bridge]\nx\n")
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'data-error-lines="2"')  # line 1 is a verse
-        self.assertContains(response, "Line 2:")
-        self.assertFalse(Song.objects.filter(title="Bad").exists())
 
 
 class EditSongTests(EditorTestCase):
@@ -79,7 +71,7 @@ class EditSongTests(EditorTestCase):
     def test_the_owner_edits_the_title_and_lyrics(self):
         self.client.force_login(self.song.owner)
         page = self.get("/songs/pillow/edit/")
-        self.assertContains(page, ">\nOld</textarea>")
+        self.assertContains(page, ">\n[verse]\nOld</textarea>")
         self.assertContains(page, "As performed by")
         self.assertRedirects(self.save_song(title="Pillow Song", written_by="Carl Butler"), "/songs/pillow/",
                              fetch_redirect_response=False)
@@ -116,7 +108,7 @@ class EditSongTests(EditorTestCase):
         self.assertEqual(page.count('<div class="stanza">'), 2)
         first = page.split('<div class="stanza">')[1]
         self.assertIn("Verse line", first)
-        self.assertIn('<div class="lyrics-block refrain">', first)
+        self.assertIn('<div class="lyrics-block set-off">', first)
         self.assertNotIn("Next verse", first)
 
     def test_staff_edit_what_the_site_owns(self):

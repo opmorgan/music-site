@@ -45,23 +45,15 @@ class SongAdminTests(TestCase):
         self.assertEqual(song.default_version.source, "https://example.com")
         self.assertEqual(song.default_version.performed_by, "Someone")
         self.assertEqual(
-            [(s.type, s.is_repeat, s.text) for s in song.sections],
-            [("verse", False, "First line\nSecond line"), ("chorus", False, "The chorus"),
-             ("verse", False, "Third line"), ("chorus", True, "")],
+            [(s.type, s.text) for s in song.sections],
+            [("verse", "First line\nSecond line"), ("chorus", "The chorus"),
+             ("verse", "Third line"), ("chorus", "")],
         )
         # Search is rebuilt so it finds the new song.
         self.build_index.assert_called_once()
 
-    def test_lyrics_problems_are_shown_with_line_numbers_and_nothing_is_saved(self):
-        response = self.post_song("/admin/songs/song/add/", lyrics="[verse]\nA\n\n[chorus]\n\n[bridge]\nB\n")
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Line 4: [chorus] repeat comes before the chorus is written out")
-        self.assertContains(response, "Line 6: unknown section type [bridge]")
-        self.assertFalse(Song.objects.exists())
-        self.build_index.assert_not_called()
-
     def test_edit_page_shows_the_lyrics_and_saving_replaces_them(self):
-        song = make_song("pillow", "Pillow", [("verse", "Old line"), ("chorus", "Old chorus"), ("chorus", "")])
+        song = make_song("pillow", "Pillow", [("", "Old line"), ("chorus", "Old chorus"), ("chorus", "")])
         Song.objects.filter(pk=song.pk).update(updated_at=LONG_AGO)
         url = f"/admin/songs/song/{song.pk}/change/"
 
@@ -122,7 +114,7 @@ class SongAdminTests(TestCase):
         Song.objects.filter(pk=song.pk).update(updated_at=LONG_AGO)
         version = song.default_version
         page = self.client.get(f"/admin/songs/lyricversion/{version.pk}/change/")
-        self.assertEqual(page.context["adminform"].form.initial["lyrics"], "Old")
+        self.assertEqual(page.context["adminform"].form.initial["lyrics"], "[verse]\nOld")
 
         with self.captureOnCommitCallbacks(execute=True):
             response = self.client.post(f"/admin/songs/lyricversion/{version.pk}/change/", {
