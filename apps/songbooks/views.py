@@ -1,11 +1,11 @@
 from django.contrib.auth.views import redirect_to_login
 from django.http import Http404
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
 from apps.songs.models import Song, Visibility
 
-from .models import FEATURED_SLUG, PERSONAL_COLLECTIONS, Collection
+from .models import DEFAULT_COLLECTIONS, FEATURED_SLUG, Collection
 
 
 def collection_row(collection, user, url=None):
@@ -21,7 +21,7 @@ def collection_rows(user):
     their own.)"""
     collections = list(Collection.objects.site().exclude(slug=FEATURED_SLUG))
     if user.is_authenticated:
-        collections += Collection.objects.personal(user).values()
+        collections += user.collections.exclude(pk__in=[c.pk for c in collections])
     return [collection_row(c, user) for c in collections]
 
 
@@ -50,17 +50,25 @@ def collection_list(request):
     return render(request, "songbooks/collection_list.html", {"rows": collections_page_rows(request.user)})
 
 
-def collection_detail(request, slug):
-    """A site collection, or for PERSONAL_COLLECTIONS (/tags/learn/, ...),
-    the user's own, which visitors are asked to sign in for."""
-    if slug in PERSONAL_COLLECTIONS:
-        if not request.user.is_authenticated:
-            return redirect_to_login(request.get_full_path())
-        collection = Collection.objects.personal(request.user)[slug]
-    else:
-        collection = get_object_or_404(Collection.objects.site(), slug=slug)
+def show_collection(request, collection):
     return render(request, "songbooks/collection_detail.html",
                   {"collection": collection, "songs": collection.songs_for(request.user)})
+
+
+def collection_detail(request, slug):
+    """/tags/<slug>/: a site collection. The old addresses of
+    DEFAULT_COLLECTIONS (/tags/learn/, ...) lead to the user's own, if they
+    still have it; visitors are asked to sign in first."""
+    collection = Collection.objects.site().filter(slug=slug).first()
+    if collection:
+        return show_collection(request, collection)
+    if slug in DEFAULT_COLLECTIONS:
+        if not request.user.is_authenticated:
+            return redirect_to_login(request.get_full_path())
+        own = request.user.collections.filter(slug=slug).first()
+        if own:
+            return redirect(own)
+    raise Http404
 
 
 def user_collection(request, username, slug):
@@ -69,5 +77,4 @@ def user_collection(request, username, slug):
     collection = get_object_or_404(Collection, owner__username=username, slug=slug)
     if collection.visibility != Visibility.PUBLIC and collection.owner != request.user:
         raise Http404
-    return render(request, "songbooks/collection_detail.html",
-                  {"collection": collection, "songs": collection.songs_for(request.user)})
+    return show_collection(request, collection)

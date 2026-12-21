@@ -126,8 +126,6 @@ def song_info(song, version):
 
 def song_detail(request, slug, version_id=None):
     song, version = _song_and_version(request, slug, version_id)
-    if request.user.is_authenticated:
-        Collection.objects.personal(request.user)  # so their checkboxes are there
     collections = Collection.objects.editable_by(request.user)
     if song.visibility != Visibility.PUBLIC:
         collections = collections.exclude(slug=FEATURED_SLUG, owner__username=settings.SITE_OWNER_USERNAME)
@@ -150,7 +148,6 @@ def song_edit(request, slug=None, version_id=None):
         song, version = _song_and_version(request, slug, version_id)
         if not can_edit_lyrics(request.user, version.owner_id if version else song.owner_id):
             raise PermissionDenied
-    Collection.objects.personal(request.user)  # so their checkboxes are there
     form = EditorForm(request.POST or None, song=song, version=version, user=request.user)
     if request.method == "POST" and form.is_valid():
         version = form.save()

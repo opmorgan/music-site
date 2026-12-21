@@ -25,3 +25,8 @@ def make_featured(songs=()):
                                            visibility=Visibility.PUBLIC)
     collection.songs.set(songs)
     return collection
+
+
+def own_collections(user):
+    """user's collections, by slug (the default ones included)."""
+    return {c.slug: c for c in user.collections.all()}

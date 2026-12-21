@@ -8,7 +8,7 @@ from django.test import TestCase
 from apps.songbooks.models import Collection, CollectionItem
 from apps.songs.models import LyricVersion, Section, Song, Visibility
 
-from .helpers import make_featured, make_song
+from .helpers import make_featured, make_song, own_collections
 
 User = get_user_model()
 
@@ -43,7 +43,7 @@ class AddSongTests(EditorTestCase):
         make_song("send-me-the-pillow")
         self.client.force_login(self.alice)
         self.assertNotContains(self.get("/songs/new/"), "editor__delete")  # nothing to delete yet
-        learn = Collection.objects.personal(self.alice)["learn"]
+        learn = own_collections(self.alice)["learn"]
         response = self.save_song(
             "/songs/new/", title="Send Me the Pillow", visibility="private", collections=[learn.pk],
             lyrics="[verse]\nSend me the pillow\n\n[chorus]\nThat you dream on\n\n[chorus]\n")
@@ -83,8 +83,8 @@ class EditSongTests(EditorTestCase):
     def test_the_editor_shows_and_saves_the_users_own_collections(self):
         owner = self.song.owner
         self.client.force_login(owner)
-        mine = Collection.objects.personal(owner)
-        theirs = Collection.objects.personal(self.alice)
+        mine = own_collections(owner)
+        theirs = own_collections(self.alice)
         CollectionItem.objects.create(collection=mine["review"], song=self.song)
         CollectionItem.objects.create(collection=theirs["learn"], song=self.song)
 
@@ -171,7 +171,7 @@ class DeleteSongTests(EditorTestCase):
         Song.objects.filter(pk=self.song.pk).update(owner=self.alice)
         LyricVersion.objects.filter(song=self.song).update(owner=self.alice)
         self.song.refresh_from_db()
-        Collection.objects.personal(self.alice)["learn"].songs.add(self.song)
+        own_collections(self.alice)["learn"].songs.add(self.song)
 
     def add_version(self, owner, label="other"):
         version = LyricVersion.objects.create(song=self.song, owner=owner, label=label)
@@ -326,7 +326,7 @@ class CollectionCheckboxTests(EditorTestCase):
         song = make_song("pillow")
         self.client.force_login(self.alice)
         page = self.get("/songs/pillow/")  # makes alice's lists
-        mine = Collection.objects.personal(self.alice)
+        mine = own_collections(self.alice)
         learn, review = mine["learn"], mine["review"]
         self.assertContains(page, f'value="{learn.pk}"')
 
@@ -343,7 +343,7 @@ class CollectionCheckboxTests(EditorTestCase):
     def test_signing_in_to_save_them_leads_back_to_the_song_unchanged(self):
         song = make_song("pillow")
         url = "/songs/pillow/collections/"
-        learn = Collection.objects.personal(self.alice)["learn"]
+        learn = own_collections(self.alice)["learn"]
         learn.songs.add(song)
         self.assertRedirects(self.post(url, {}), f"/accounts/login/?next={url}", fetch_redirect_response=False)
         self.client.force_login(self.alice)

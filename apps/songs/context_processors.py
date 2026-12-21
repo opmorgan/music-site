@@ -10,6 +10,11 @@ from .search import private_index_dir
 
 def site(request):
     """The site title, the main menu and the footer's "Last updated" date."""
+    path = request.path
+    match = request.resolver_match
+    if match and match.url_name == "user_collection":
+        # Under its owner's profile, but in the menu, under Collections.
+        path = reverse("collection_detail", args=[match.kwargs["slug"]])
     menu = []
     for name, url_name, args, signed_in_only in settings.MAIN_MENU:
         if signed_in_only and not request.user.is_authenticated:
@@ -18,9 +23,9 @@ def site(request):
         # Like Hugo: "active" on the item's own page, "ancestor" on pages below it
         # (for example, Browse on a song page).
         state = ""
-        if request.path == url:
+        if path == url:
             state = "active"
-        elif url != "/" and request.path.startswith(url):
+        elif url != "/" and path.startswith(url):
             state = "ancestor"
         menu.append({"name": name, "url": url, "state": state})
 

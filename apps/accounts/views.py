@@ -18,7 +18,7 @@ def profile(request, username):
     collections = owner.collections.filter(visibility=Visibility.PUBLIC)
     if collections:
         groups.append({"heading": "Public collections", "url": "",
-                       "rows": [collection_row(c, request.user, c.get_public_url()) for c in collections]})
+                       "rows": [collection_row(c, request.user) for c in collections]})
     songs = Song.objects.filter(owner=owner).visible_to(request.user).with_lyrics(request.user)
     if songs.exists():
         # The heading is user_songs' (apps.songs.views), with the username in italics.

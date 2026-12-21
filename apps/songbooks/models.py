@@ -2,15 +2,17 @@ from django.conf import settings
 from django.db import models
 from django.core.exceptions import ValidationError
 from django.db.models import Q
+from django.db.models.signals import post_save
+from django.dispatch import receiver
 from django.urls import reverse
 
 from apps.songs.models import LyricVersion, Song, Visibility, site_owner_id
 
-# Every user's own collections, by slug, with the names they start with, in
-# the order the home page and the Collections page show them.
-# They're made the first time they're needed (CollectionQuerySet.personal),
-# and shown at /tags/<slug>/ to their owner.
-PERSONAL_COLLECTIONS = {
+# The collections every user starts with, by slug, with their names, in
+# order. They're made with the user (create_default_collections), and are
+# then like any others: the user can rename or delete them. The old
+# addresses, /tags/<slug>/, lead to the signed-in user's own.
+DEFAULT_COLLECTIONS = {
     "call": "Songs to call",
     "review": "Songs to review",
     "learn": "Songs to learn",
@@ -32,14 +34,6 @@ class CollectionQuerySet(models.QuerySet):
         """The site's featured collection, or None (also if it's private)."""
         return self.site().filter(slug=FEATURED_SLUG).first()
 
-    def personal(self, user):
-        """user's own collections (PERSONAL_COLLECTIONS), made if missing, by slug."""
-        return {
-            slug: self.get_or_create(owner=user, slug=slug,
-                                     defaults={"name": name, "visibility": Visibility.PRIVATE})[0]
-            for slug, name in PERSONAL_COLLECTIONS.items()
-        }
-
     def editable_by(self, user):
         """The collections user can add songs to: their own, and for
         superusers, the site's (such as featured). Only superusers get
@@ -55,8 +49,7 @@ class Collection(models.Model):
     """A list of songs that a user keeps, such as "Songs to learn".
 
     The site's own collections (featured) belong to
-    settings.SITE_OWNER_USERNAME; each user has their own learn and review
-    (PERSONAL_COLLECTIONS).
+    settings.SITE_OWNER_USERNAME; each user starts with DEFAULT_COLLECTIONS.
     """
 
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="collections")
@@ -66,12 +59,14 @@ class Collection(models.Model):
     description = models.TextField(blank=True)
     # Set on every save.
     updated_at = models.DateTimeField(auto_now=True)
+    # Where the owner's lists show it, among their collections.
+    order = models.PositiveIntegerField(default=0)
     songs = models.ManyToManyField(Song, through="CollectionItem", related_name="collections")
 
     objects = CollectionQuerySet.as_manager()
 
     class Meta:
-        ordering = ["name"]
+        ordering = ["order", "name"]
         constraints = [
             models.UniqueConstraint(fields=["owner", "slug"], name="collection_slug_unique_per_owner"),
         ]
@@ -80,14 +75,9 @@ class Collection(models.Model):
         return self.name
 
     def get_absolute_url(self):
-        """For the site's collections and the viewer's own (PERSONAL_COLLECTIONS)."""
-        return reverse("collection_detail", args=[self.slug])
-
-    def get_public_url(self):
-        """Where others see it, if it's public: under its owner's profile,
-        unless it's the site's."""
+        """The site's collections are at /tags/<slug>/; a user's, under their profile."""
         if self.owner.username == settings.SITE_OWNER_USERNAME:
-            return self.get_absolute_url()
+            return reverse("collection_detail", args=[self.slug])
         return reverse("user_collection", args=[self.owner.username, self.slug])
 
     @property
@@ -139,3 +129,18 @@ def set_song_collections(song, collections, checked):
         else:
             continue
         collection.save(update_fields=["updated_at"])
+
+
+def create_default_collections(user):
+    """Give user the DEFAULT_COLLECTIONS they don't have (the site's own account gets none)."""
+    if user.username == settings.SITE_OWNER_USERNAME:
+        return
+    for order, (slug, name) in enumerate(DEFAULT_COLLECTIONS.items()):
+        Collection.objects.get_or_create(owner=user, slug=slug, defaults={
+            "name": name, "order": order, "visibility": Visibility.PRIVATE})
+
+
+@receiver(post_save, sender=settings.AUTH_USER_MODEL)
+def give_new_users_default_collections(sender, instance, created, raw=False, **kwargs):
+    if created and not raw:  # not when loading fixtures
+        create_default_collections(instance)

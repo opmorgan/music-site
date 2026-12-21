@@ -8,7 +8,7 @@ from apps.songs.templatetags.lyrics import truncate_at_word
 
 from apps.songs.views import HOME_COLLECTIONS, HOME_RECENT, HOME_SONGS
 
-from .helpers import make_featured, make_song
+from .helpers import make_featured, make_song, own_collections
 
 
 class TruncateAtWordTests(SimpleTestCase):
@@ -74,7 +74,7 @@ class PageTests(TestCase):
 
     def test_users_see_featured_then_their_collections_then_all_songs(self):
         self.client.force_login(self.alice)
-        Collection.objects.personal(self.alice)["learn"].songs.add(make_song("mine", "My Song"))
+        own_collections(self.alice)["learn"].songs.add(make_song("mine", "My Song"))
         page = self.client.get("/").content.decode()
         headings = ['href="/tags/featured/">Featured songs</a></h2>', 'href="/tags/">Collections</a></h2>',
                     '<h2 class="list-header"><a href="/songs/recent/">Recently added</a></h2>']
@@ -82,7 +82,7 @@ class PageTests(TestCase):
         self.assertEqual(positions, sorted(positions))
         self.assertEqual(page.count("</h2>"), 3)  # no section for learn, call or review
         collections = page[positions[1]:positions[2]]
-        self.assertRegex(collections, r'<a href="/tags/learn/">\s*<span class="collection-list__name">Songs to learn</span>')
+        self.assertRegex(collections, r'<a href="/users/alice/tags/learn/">\s*<span class="collection-list__name">Songs to learn</span>')
         self.assertIn("(1 song)", collections)
         self.assertIn('href="/songs/public/"', collections)
         self.assertIn('href="/users/alice/songs/"', collections)
@@ -98,19 +98,36 @@ class PageTests(TestCase):
         self.assertEqual(collections.count('class="collection-list__name"'), HOME_COLLECTIONS)
         self.assertIn('<a href="/tags/">see all</a>', collections)
 
-    def test_learn_and_review_are_each_users_own(self):
-        Collection.objects.personal(self.alice)["learn"].songs.add(make_song("mine", "My Song"))
-        self.assertRedirects(self.client.get("/tags/learn/"), "/accounts/login/?next=/tags/learn/",
-                             fetch_redirect_response=False)
+    def test_every_user_starts_with_their_own_learn_review_and_call(self):
+        own_collections(self.alice)["learn"].songs.add(make_song("mine", "My Song"))
+        self.assertEqual([c.name for c in self.alice.collections.all()],
+                         ["Songs to call", "Songs to review", "Songs to learn"])
+        self.assertFalse(Collection.objects.filter(owner__username=settings.SITE_OWNER_USERNAME,
+                                                   slug="learn").exists())
         bob = get_user_model().objects.create_user("bob")
         self.client.force_login(bob)
-        self.assertNotContains(self.client.get("/tags/learn/"), "My Song")
+        self.assertNotContains(self.client.get("/users/bob/tags/learn/"), "My Song")
+        self.assertEqual(self.client.get("/users/alice/tags/learn/").status_code, 404)  # private
         self.client.force_login(self.alice)
-        self.assertContains(self.client.get("/tags/learn/"), "My Song")
-        self.assertContains(self.client.get("/tags/"), 'href="/tags/learn/"')
+        self.assertContains(self.client.get("/users/alice/tags/learn/"), "My Song")
+        self.assertContains(self.client.get("/tags/"), 'href="/users/alice/tags/learn/"')
+
+    def test_a_deleted_default_collection_stays_deleted(self):
+        own_collections(self.alice)["learn"].delete()
+        self.client.force_login(self.alice)
+        self.client.get("/tags/")
+        self.client.get("/songs/pillow/")
+        self.assertNotIn("learn", own_collections(self.alice))
+        self.assertEqual(self.client.get("/tags/learn/").status_code, 404)
+
+    def test_the_old_addresses_lead_to_the_users_own(self):
+        self.assertRedirects(self.client.get("/tags/learn/"), "/accounts/login/?next=/tags/learn/",
+                             fetch_redirect_response=False)
+        self.client.force_login(self.alice)
+        self.assertRedirects(self.client.get("/tags/learn/"), "/users/alice/tags/learn/")
 
     def test_collections_page_lists_each_collection(self):
-        learn = Collection.objects.personal(self.alice)["learn"]
+        learn = own_collections(self.alice)["learn"]
         for i in range(5):
             learn.songs.add(make_song(f"song-{i}", f"Song {i}"))
         learn.songs.add(make_song("secret", visibility=Visibility.PRIVATE))  # tester's: alice can't see it
@@ -127,11 +144,11 @@ class PageTests(TestCase):
         self.alice.is_superuser = True
         self.alice.save()
         self.assertNotContains(self.client.get("/tags/"), "Featured songs")  # the home page's
-        self.assertRegex(page, r'<a href="/tags/learn/">\s*<span class="collection-list__name">Songs to learn</span>\s*'
+        self.assertRegex(page, r'<a href="/users/alice/tags/learn/">\s*<span class="collection-list__name">Songs to learn</span>\s*'
                                r'<span class="collection-list__count">\(5 songs\)</span>\s*</a>')
         self.assertIn("(0 songs)", page)
         self.assertIn('<ul class="collection-list collection-list--columns">', page)  # six: two columns
-        self.assertEqual(self.client.get("/tags/call/").status_code, 200)
+        self.assertEqual(self.client.get("/users/alice/tags/call/").status_code, 200)
         self.client.logout()
         page = self.client.get("/tags/").content.decode()
         self.assertIn('<ul class="collection-list">', page)  # a visitor's one row: one column
@@ -168,8 +185,10 @@ class PageTests(TestCase):
         self.client.force_login(self.alice)
         response = self.client.get("/tags/")
         self.assertContains(response, 'aria-current="page" class="active" href="/tags/"')
-        response = self.client.get("/tags/learn/")
+        response = self.client.get("/users/alice/tags/learn/")
         self.assertContains(response, 'aria-current="true" class="ancestor" href="/tags/"')
+        response = self.client.get("/users/alice/")
+        self.assertNotContains(response, 'class="ancestor" href="/tags/"')
 
     def test_unknown_pages_are_404(self):
         for url in ("/songs/no-such-song/", "/tags/no-such-tag/", "/users/nobody/", "/users/nobody/songs/"):
@@ -215,7 +234,7 @@ class ProfileTests(TestCase):
             self.assertContains(self.client.get(url), "My Private Song")
 
     def test_profiles_list_only_public_collections(self):
-        learn = Collection.objects.personal(self.alice)["learn"]
+        learn = own_collections(self.alice)["learn"]
         learn.songs.add(self.mine)
         page = self.client.get("/users/alice/")
         self.assertNotContains(page, "Songs to learn")
