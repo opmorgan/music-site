@@ -2,6 +2,7 @@ from django.contrib import admin
 from django.urls import include, path
 
 from apps.accounts import views as account_views
+from apps.songbooks import sharing
 from apps.songbooks import views as songbook_views
 from apps.songs import views as song_views
 from apps.songs.search import serve_index, serve_private_index
@@ -17,6 +18,7 @@ urlpatterns = [
     path("songs/<slug:slug>/edit/", song_views.song_edit, name="song_edit"),
     path("songs/<slug:slug>/delete/", song_views.song_delete, name="song_delete"),
     path("songs/<slug:slug>/collections/", song_views.song_collections, name="song_collections"),
+    path("songs/<slug:slug>/sharing/", sharing.song_sharing, name="song_sharing"),
     path("songs/<slug:slug>/versions/<int:version_id>/", song_views.song_detail, name="version_detail"),
     path("songs/<slug:slug>/versions/<int:version_id>/edit/", song_views.song_edit, name="version_edit"),
     path("songs/<slug:slug>/versions/<int:version_id>/delete/", song_views.song_delete, name="version_delete"),
@@ -27,12 +29,15 @@ urlpatterns = [
     path("tags/<int:pk>/edit/", songbook_views.collection_edit, name="collection_edit"),
     path("tags/<int:pk>/songs/", songbook_views.collection_songs, name="collection_songs"),
     path("tags/<int:pk>/delete/", songbook_views.collection_delete, name="collection_delete"),
+    path("tags/<int:pk>/sharing/", sharing.collection_sharing, name="collection_sharing"),
+    path("sharing/users/", sharing.user_search, name="user_search"),
     path("pagefind/<path:path>", serve_index, name="pagefind"),
     path("pagefind-private/<path:path>", serve_private_index, name="pagefind_private"),
     path("users/<str:username>/", account_views.profile, name="profile"),
     path("users/<str:username>/songs/", song_views.user_songs, name="user_songs"),
     path("users/<str:username>/tags/<slug:slug>/", songbook_views.user_collection, name="user_collection"),
     path("accounts/", account_views.account, name="account"),
+    path("accounts/invitations/", sharing.invitations, name="invitations"),
     path("accounts/", include("allauth.urls")),
     path("admin/", admin.site.urls),
 ]

@@ -8,11 +8,13 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
 
-from apps.songbooks.models import FEATURED_SLUG, Collection, set_song_collections
+from apps.songbooks.models import (FEATURED_SLUG, Collection, asks_to_share, collection_members, set_song_collections,
+                                   song_audience)
+from apps.songbooks.sharing import confirm_sharing
 from apps.songbooks.views import collections_page_rows
 
 from .forms import EditorForm
-from .models import Song, Visibility, can_edit, can_edit_lyrics
+from .models import Song, Visibility, can_edit, can_edit_words
 from .search import rebuild_after_commit
 from .song_format import stanzas
 
@@ -134,7 +136,9 @@ def song_detail(request, slug, version_id=None):
         "song": song,
         "version": version,
         "stanzas": stanzas(version.sections.all()) if version else [],
-        "can_edit": can_edit_lyrics(request.user, version.owner_id if version else song.owner_id),
+        "can_edit": can_edit_words(request.user, song, version),
+        # Only the owner shares it (apps.songbooks Share).
+        "can_share": request.user.is_authenticated and song.owner_id == request.user.pk,
         "collections": [(c, c.pk in in_collections) for c in collections],
         "info": song_info(song, version),
     })
@@ -146,12 +150,12 @@ def song_edit(request, slug=None, version_id=None):
     song = version = None
     if slug:
         song, version = _song_and_version(request, slug, version_id)
-        if not can_edit_lyrics(request.user, version.owner_id if version else song.owner_id):
+        if not can_edit_words(request.user, song, version):
             raise PermissionDenied
     form = EditorForm(request.POST or None, song=song, version=version, user=request.user)
     if request.method == "POST" and form.is_valid():
         version = form.save()
-        rebuild_after_commit({version.song.owner_id, version.owner_id})
+        rebuild_after_commit({version.song.owner_id, version.owner_id, *song_audience(version.song)})
         return redirect(version.get_absolute_url())
     return render(request, "songs/song_edit.html", {
         "form": form,
@@ -183,7 +187,7 @@ def song_delete(request, slug, version_id=None):
     if not can_delete(request.user, song, version):
         raise PermissionDenied
     if request.method == "POST":
-        owners = {song.owner_id, *song.versions.values_list("owner_id", flat=True)}
+        owners = {song.owner_id, *song.versions.values_list("owner_id", flat=True), *song_audience(song)}
         if version and song.versions.exclude(pk=version.pk).exists():
             version.delete()
             song.ensure_default_version()
@@ -207,7 +211,15 @@ def song_collections(request, slug):
     song."""
     song = get_object_or_404(Song.objects.visible_to(request.user), slug=slug)
     if request.method == "POST":
-        set_song_collections(song, Collection.objects.editable_by(request.user), request.POST.getlist("collection"))
+        collections = list(Collection.objects.editable_by(request.user))
+        checked = request.POST.getlist("collection")
+        if (asks_to_share([c for c in collections if str(c.pk) in checked], song, request.user)
+                and not request.POST.get("confirm")):
+            return confirm_sharing(request, song.get_absolute_url())
+        set_song_collections(song, collections, checked, request.user)
+        if song.visibility != Visibility.PUBLIC:
+            # Their members' search may find it now, or no longer.
+            rebuild_after_commit(set().union(*map(collection_members, collections)))
     # The page's script sends this in the background; without it, the form
     # posts and comes back to the song.
     if request.headers.get("X-Requested-With") == "fetch":

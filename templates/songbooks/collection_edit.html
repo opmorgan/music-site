@@ -13,7 +13,7 @@ that takes it out. Adding and taking out save at once, in the songs form
 there is no search box, and − posts the songs form and comes back here.
 {% endcomment %}
 {% if collection %}
-<form id="collection-songs" method="post" action="{% url 'collection_songs' collection.pk %}">{% csrf_token %}</form>
+<form id="collection-songs" method="post" action="{% url 'collection_songs' collection.pk %}" data-confirm-sharing="This collection is shared; adding a private song will make the song visible to everyone with access to this collection. Add it anyway?">{% csrf_token %}</form>
 {% endif %}
 <form class="editor" method="post">
   {% csrf_token %}
@@ -62,6 +62,7 @@ there is no search box, and − posts the songs form and comes back here.
       {{ form.description }}
     </label>
     {{ form.description.errors }}
+    {% if form.visibility %}
     <div class="editor__field" role="radiogroup" aria-labelledby="visibility-label">
       <span id="visibility-label">{{ form.visibility.label }}</span>
       <div class="editor__choices">
@@ -69,6 +70,7 @@ there is no search box, and − posts the songs form and comes back here.
       </div>
     </div>
     {{ form.visibility.errors }}
+    {% endif %}
   </div>
 
   <div class="editor__actions">

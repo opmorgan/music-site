@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+
+{% block title %}Sharing | {% endblock %}
+
+{% block main %}
+{% comment %}
+Asks before a private song is shared by putting it in a shared collection
+(apps.songbooks.sharing.confirm_sharing), when the page's script can't ask
+itself. Yes posts the same form again, with confirm=1.
+{% endcomment %}
+<form class="editor" method="post" action="{{ action }}">
+  {% csrf_token %}
+  {% for name, value in fields %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+  <input type="hidden" name="confirm" value="1">
+  <p>This collection is shared. Are you sure you want to add this private song?</p>
+  <div class="editor__actions">
+    <button type="submit" class="button-primary">Share</button>
+    <a href="{{ cancel_url }}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

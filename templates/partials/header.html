@@ -58,6 +58,7 @@
           <ul>
             <li><a href="{% url 'profile' user.username %}">Profile</a></li>
             <li><a href="{% url 'account' %}">Account</a></li>
+            <li><a href="{% url 'invitations' %}">Invitations{% if pending_invitations %} <span class="invitation-count">({{ pending_invitations }})</span>{% endif %}</a></li>
             <li>
               <form method="post" action="{% url 'account_logout' %}">
                 {% csrf_token %}

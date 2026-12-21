@@ -40,5 +40,7 @@ def site(request):
         and (private_index_dir(request.user.pk) / "pagefind-entry.json").exists(),
         "site_title": settings.SITE_TITLE,
         "main_menu": menu,
+        # Beside Invitations, in the account menu.
+        "pending_invitations": request.user.shares.pending().count() if request.user.is_authenticated else 0,
         "last_updated": max(dates) if dates else None,
     }

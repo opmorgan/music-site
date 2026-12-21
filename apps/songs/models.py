@@ -1,3 +1,4 @@
+from django.apps import apps
 from django.conf import settings
 from django.db import models
 from django.db.models import Exists, OuterRef, Q
@@ -36,6 +37,16 @@ def can_edit_lyrics(user, owner_id):
     return (user.is_authenticated and user.is_superuser) or can_edit(user, owner_id)
 
 
+def can_edit_words(user, song, version=None):
+    """Whether user may edit the words of song's version (its default
+    version if none): as can_edit_lyrics, and someone the song is shared
+    with to edit (apps.songbooks Share) may too. The same goes for the
+    song's title and "written by"."""
+    if can_edit_lyrics(user, (version or song).owner_id):
+        return True
+    return user.is_authenticated and song.shares.filter(user=user, role="edit", status="accepted").exists()
+
+
 def can_change_visibility(user, song):
     """Whoever can_edit the song may. Superusers may also make someone else's
     public song private, but not a private one public."""
@@ -54,12 +65,25 @@ class SongQuerySet(models.QuerySet["Song"]):
         return self.filter(visibility=Visibility.PUBLIC)
 
     def visible_to(self, user):
-        """Public songs, and the user's own private ones. Superusers see every song."""
+        """Public songs; the user's own private ones; those shared with
+        them; and those in a collection shared with them (or their own) that
+        the song's owner put there (see apps.songbooks Share). Superusers
+        see every song."""
         if not user.is_authenticated:
             return self.public()
         if user.is_superuser:
             return self
-        return self.filter(Q(visibility=Visibility.PUBLIC) | Q(owner=user))
+        # By name: apps.songbooks imports this module.
+        Share = apps.get_model("songbooks", "Share")
+        CollectionItem = apps.get_model("songbooks", "CollectionItem")
+        Collection = apps.get_model("songbooks", "Collection")
+        return self.filter(
+            Q(visibility=Visibility.PUBLIC) | Q(owner=user)
+            | Exists(Share.objects.accepted().filter(song=OuterRef("pk"), user=user))
+            | Exists(CollectionItem.objects.filter(
+                song=OuterRef("pk"), added_by=OuterRef("owner"),
+                collection__in=Collection.objects.member_of(user)))
+        )
 
     def with_lyrics(self, user):
         """Fetch each song's default version and its sections in a few

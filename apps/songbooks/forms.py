@@ -17,7 +17,7 @@ class CollectionForm(forms.ModelForm):
         name = self.cleaned_data["name"].strip()
         # "featured" is the site's (FEATURED_SLUG).
         if slugify(name) == FEATURED_SLUG and not (self.instance.pk and self.instance.is_featured):
-            raise forms.ValidationError("Error: That collection name is reserved")
+            raise forms.ValidationError("That name is reserved for the site's Featured songs. Please choose another name.")
         return name
 
 

@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+
+{% block title %}Invitations | {% endblock %}
+
+{% block main %}
+{% comment %}
+What's been shared with the user and not yet accepted or declined
+(apps.songbooks.sharing.invitations): each song or collection, whose it is,
+and what they may do with it, with Accept and Decline.
+{% endcomment %}
+<h1 class="list-header">Invitations</h1>
+<ul class="invitations">
+  {% for share in shares %}
+  <li>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="share" value="{{ share.pk }}">
+      <span class="invitations__name">{{ share.shared }}</span>
+      <span class="private-mark">({{ share.owner.username }})</span>
+      <span class="invitations__role">{{ share.get_role_display }}</span>
+      <span class="invitations__actions">
+        <button type="submit" name="accept" value="1" class="button-primary">Accept</button>
+        <button type="submit" name="decline" value="1">Decline</button>
+      </span>
+    </form>
+  </li>
+  {% empty %}
+  <li>No invitations.</li>
+  {% endfor %}
+</ul>
+{% endblock %}

@@ -61,6 +61,9 @@ the page shows them. Without the script it is a plain form.
       </div>
     </div>
     {{ form.collections.errors }}
+    {% if form.asks_to_share %}
+    <label class="editor__confirm">{{ form.confirm_sharing }} {{ form.confirm_sharing.label }}</label>
+    {% endif %}
     {% endif %}
   </div>
 

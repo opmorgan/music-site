@@ -9,13 +9,16 @@
 {% include "partials/song_preview.html" %}
 {% endfor %}
 {% comment %}
-For someone who can edit it, Edit, under a closed section break, as on the
-song page.
+For someone who can edit it, Edit, and for its owner, Sharing, under a
+closed section break, as on the song page.
 {% endcomment %}
-{% if edit_url %}
+{% if edit_url or can_share %}
 <details class="song-more">
   <summary class="section-break">{% include "partials/section_break.html" %}</summary>
-  <p class="song-more__actions"><a class="button-primary" href="{{ edit_url }}">Edit</a></p>
+  <p class="song-more__actions">
+    {% if edit_url %}<a class="button-primary" href="{{ edit_url }}">Edit</a>{% endif %}
+    {% if can_share %}<a href="{% url 'collection_sharing' collection.pk %}">Sharing</a>{% endif %}
+  </p>
 </details>
 {% endif %}
 {% endblock %}

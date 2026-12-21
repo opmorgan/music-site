@@ -7,28 +7,33 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
 from apps.songs.forms import unique_slug
-from apps.songs.models import Song, Visibility
+from apps.songs.models import Song, Visibility, can_edit
+from apps.songs.search import rebuild_after_commit
 
 from .forms import CollectionForm, ManageCollectionsFormSet
-from .models import (DEFAULT_COLLECTIONS, FEATURED_PUBLIC_ONLY, FEATURED_SLUG, RESERVED_SLUGS, Collection, add_song, can_hold,
-                     remove_song)
+from .models import (DEFAULT_COLLECTIONS, FEATURED_PUBLIC_ONLY, FEATURED_SLUG, RESERVED_SLUGS, Collection, add_song,
+                     asks_to_share, can_hold, collection_members, remove_song)
+from .sharing import pk_from, confirm_sharing
 
 
-def collection_row(collection, user, url=None):
+def collection_row(collection, user, owner=""):
     """One row for templates/partials/collection_list.html: the collection's
-    name, link (url, or else its own) and how many of its songs user can see."""
-    return {"name": collection.name, "url": url or collection.get_absolute_url(),
-            "songs": collection.songs_for(user).count()}
+    name, link, how many of its songs user can see, and, for one shared with
+    user, its owner."""
+    return {"name": collection.name, "url": collection.get_absolute_url(),
+            "songs": collection.songs_for(user).count(), "owner": owner}
 
 
 def collection_rows(user):
     """Every public site collection but featured (which the home page
-    shows), then user's own. (Later the user will put these in an order of
-    their own.)"""
+    shows), then user's own, then those shared with them, by name."""
     collections = list(Collection.objects.site().exclude(slug=FEATURED_SLUG))
+    rows = [collection_row(c, user) for c in collections]
     if user.is_authenticated:
-        collections += user.collections.exclude(pk__in=[c.pk for c in collections])
-    return [collection_row(c, user) for c in collections]
+        rows += [collection_row(c, user) for c in user.collections.exclude(pk__in=[c.pk for c in collections])]
+        shared = Collection.objects.shared_with(user).select_related("owner").order_by("name")
+        rows += [collection_row(c, user, c.owner.username) for c in shared]
+    return rows
 
 
 def song_list_rows(user):
@@ -62,6 +67,8 @@ def show_collection(request, collection):
         "collection": collection,
         "songs": collection.songs_for(request.user),
         "edit_url": reverse("collection_edit", args=[collection.pk]) if editable else "",
+        # Only the owner shares it (models.Share).
+        "can_share": collection.owner_id == request.user.pk,
     })
 
 
@@ -84,9 +91,8 @@ def collection_detail(request, slug):
 def user_collection(request, username, slug):
     """/users/<username>/tags/<slug>/: a user's collection, if it's public
     (or it's the viewer's own); the profile page links here."""
-    collection = get_object_or_404(Collection, owner__username=username, slug=slug)
-    if collection.visibility != Visibility.PUBLIC and collection.owner != request.user:
-        raise Http404
+    collection = get_object_or_404(Collection.objects.viewable_by(request.user), owner__username=username,
+                                   slug=slug)
     return show_collection(request, collection)
 
 
@@ -102,6 +108,10 @@ def collection_edit(request, pk=None):
     where the search box adds songs (collection_songs)."""
     collection = editable_collection(request, pk) if pk else Collection(owner=request.user)
     form = CollectionForm(request.POST or None, instance=collection)
+    owns = can_edit(request.user, collection.owner_id)
+    if not owns:
+        # Someone it's shared with to edit: not its visibility (models.Share).
+        del form.fields["visibility"]
     if request.method == "POST" and form.is_valid():
         if pk:
             form.save()
@@ -116,7 +126,7 @@ def collection_edit(request, pk=None):
         "collection": collection if pk else None,
         "songs": collection.songs_for(request.user) if pk else [],
         "cancel_url": collection.get_absolute_url() if pk else reverse("collection_list"),
-        "can_delete": pk and not collection.is_featured,
+        "can_delete": pk and owns and not collection.is_featured,
     })
 
 
@@ -128,22 +138,24 @@ def collection_songs(request, pk):
     collection = editable_collection(request, pk)
     if request.method == "POST":
         if "add" in request.POST:
-            song = get_object_or_404(Song.objects.visible_to(request.user), pk=_pk(request.POST["add"]))
+            song = get_object_or_404(Song.objects.visible_to(request.user), pk=pk_from(request.POST["add"]))
             if not can_hold(collection, song):
                 messages.error(request, FEATURED_PUBLIC_ONLY)
                 return redirect("collection_edit", pk)
-            add_song(collection, song)
+            if asks_to_share([collection], song, request.user) and not request.POST.get("confirm"):
+                return confirm_sharing(request, reverse("collection_edit", args=[pk]))
+            add_song(collection, song, request.user)
         elif "remove" in request.POST:
-            remove_song(collection, _pk(request.POST["remove"]))
+            song = get_object_or_404(collection.songs, pk=pk_from(request.POST["remove"]))
+            remove_song(collection, song.pk)
+        else:
+            raise Http404
+        if song.visibility != Visibility.PUBLIC:
+            # The members' search may find it now, or no longer.
+            rebuild_after_commit(collection_members(collection))
     if request.headers.get("X-Requested-With") == "fetch":
         return HttpResponse(status=204)
     return redirect("collection_edit", pk)
-
-
-def _pk(value):
-    if not value.isdigit():
-        raise Http404
-    return int(value)
 
 
 @login_required
@@ -152,7 +164,7 @@ def collection_delete(request, pk):
     then (on POST) deletes the collection. Its songs stay. Featured can't be
     deleted: the home page shows it."""
     collection = editable_collection(request, pk)
-    if collection.is_featured:
+    if collection.is_featured or not can_edit(request.user, collection.owner_id):
         raise Http404
     # Back where they came from: the editor, or Manage collections.
     from_manage = request.GET.get("from") == "manage"

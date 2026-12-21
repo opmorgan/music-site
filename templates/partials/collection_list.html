@@ -1,13 +1,13 @@
 {% comment %}
 The collections in rows (from apps.songbooks.views.collection_row): each
-name and its song count. On the Collections page, the home page and
+name (and the owner of one shared with the user) and its song count. On the Collections page, the home page and
 profiles. Two columns only for more than four collections.
 {% endcomment %}
 <ul class="collection-list{% if rows|length > 4 %} collection-list--columns{% endif %}">
   {% for row in rows %}
   <li>
     <a href="{{ row.url }}">
-      <span class="collection-list__name">{{ row.name }}</span>
+      <span class="collection-list__name">{{ row.name }}{% if row.owner %} <span class="private-mark">({{ row.owner }})</span>{% endif %}</span>
       <span class="collection-list__count">({{ row.songs }} song{{ row.songs|pluralize }})</span>
     </a>
   </li>

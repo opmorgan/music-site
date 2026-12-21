@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ shared }} | {% endblock %}
+
+{% block main %}
+{% comment %}
+The Sharing page of a song or a collection (apps.songbooks.sharing), for
+its owner: invite someone, by username (js/sharing.js suggests them as you
+type), to view or to edit; then each person invited, what they may do, and
+whether they've accepted, with × to take it back. Invite comes first, so
+Enter in the username box invites. Before a collection is shared, the
+owner is asked about the private songs in it, which sharing it shares too.
+{% endcomment %}
+<form class="editor sharing" method="post">
+  {% csrf_token %}
+  <h1 class="song-title">{{ shared }}</h1>
+
+  {% if confirm %}
+  <div class="sharing__confirm">
+    <p>This collection includes private charts. Are you sure you want to share them?</p>
+    <ul>{% for song in confirm %}<li>{{ song.title }}</li>{% endfor %}</ul>
+    <input type="hidden" name="username" value="{{ form.username.value }}">
+    <input type="hidden" name="role" value="{{ form.role.value }}">
+    <input type="hidden" name="confirm" value="1">
+    <div class="editor__actions">
+      <button type="submit" name="invite" value="1" class="button-primary">Share</button>
+      <a href="{{ request.path }}">Cancel</a>
+    </div>
+  </div>
+  {% else %}
+  <div class="sharing__invite">
+    <input type="text" name="username" value="{{ form.username.value|default:'' }}" list="sharing-users"
+           data-search-url="{% url 'user_search' %}" autocomplete="off" autocapitalize="none" required
+           placeholder="Search for user to invite" aria-label="Search for user to invite">
+    <select name="role" aria-label="Role">
+      {% for value, label in roles %}<option value="{{ value }}"{% if value == form.role.value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <button type="submit" name="invite" value="1">Invite</button>
+  </div>
+  <datalist id="sharing-users"></datalist>
+  {{ form.username.errors }}
+
+  <ul class="sharing__people">
+    {% for share in shares %}
+    <li>
+      <span class="sharing__name">{{ share.user.username }}</span>
+      <select name="role-{{ share.pk }}" aria-label="Role">
+        {% for value, label in roles %}<option value="{{ value }}"{% if value == share.role %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+      <span class="sharing__status">{{ share.get_status_display }}</span>
+      <button type="submit" name="remove" value="{{ share.pk }}" formnovalidate aria-label="Remove access">×</button>
+    </li>
+    {% endfor %}
+  </ul>
+
+  <div class="editor__actions">
+    <button type="submit" name="save" value="1" class="button-primary" formnovalidate>Save</button>
+    <a href="{{ back_url }}">Cancel</a>
+  </div>
+  {% endif %}
+</form>
+<script src="{% static 'js/sharing.js' %}" defer></script>
+{% endblock %}

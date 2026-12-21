@@ -13,18 +13,24 @@ const search = searchBox.querySelector("pagefind-searchbox");
 // The search box needs this script (and js/search.js), so it's hidden without it.
 searchBox.hidden = false;
 
-// Send add=<id> or remove=<id>. Anything but 204, such as the sign-in page
-// (signed out in another tab) or a song featured can't take, posts the form
-// instead, so the server says what went wrong.
-async function send(name, id) {
+// Send add=<id> or remove=<id>, and say whether it was saved. Adding the
+// user's own private song to a shared collection shares it, so the server
+// asks first (409), and this asks them. Anything else but 204, such as the
+// sign-in page (signed out in another tab) or a song featured can't take,
+// posts the form instead, so the server says what went wrong.
+async function send(name, id, confirmed = false) {
   const body = new FormData(songsForm);
   body.set(name, id);
+  if (confirmed) body.set("confirm", "1");
   const response = await fetch(songsForm.action, {
     method: "POST",
     body,
     headers: { "X-Requested-With": "fetch" },
   });
   if (response.status === 204) return true;
+  if (response.status === 409 && !confirmed) {
+    return confirm(songsForm.dataset.confirmSharing) && send(name, id, true);
+  }
   const field = Object.assign(document.createElement("input"), { type: "hidden", name, value: id });
   songsForm.append(field);
   songsForm.submit();
@@ -53,10 +59,12 @@ search.addEventListener("click", async (event) => {
   if (!button || button.disabled) return;
   const id = button.dataset.song;
   button.disabled = true;
+  let saved = false;
   try {
-    if (!(await send("add", id))) return;
-  } catch {
-    button.disabled = false;  // no connection: nothing was saved
+    saved = await send("add", id);
+  } catch {}  // no connection: nothing was saved
+  if (!saved) {
+    button.disabled = false;
     return;
   }
   const link = button.closest(".pf-searchbox-result").querySelector("a");

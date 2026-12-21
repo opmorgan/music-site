@@ -4,9 +4,9 @@ from django import forms
 from django.db import transaction
 from django.utils.text import slugify
 
-from apps.songbooks.models import FEATURED_PUBLIC_ONLY, Collection, set_song_collections
+from apps.songbooks.models import FEATURED_PUBLIC_ONLY, Collection, asks_to_share, set_song_collections
 
-from .models import LyricVersion, Section, Song, Visibility, can_change_visibility, can_edit_lyrics
+from .models import LyricVersion, Section, Song, Visibility, can_change_visibility, can_edit_words
 from .song_format import format_lyrics, parse_lyrics
 
 LYRICS_HELP = (
@@ -119,7 +119,7 @@ class EditorForm(forms.Form):
     """The site's song editor (not the admin): one version's words.
 
     The song's own fields (title, visibility, written by) are there only for
-    someone who may change them (models.can_edit_lyrics and
+    someone who may change them (models.can_edit_words and
     can_change_visibility). A new song is owned by its author, and so is its
     first version. Collections are the user's own (as on the song page), so
     two users editing one song each see their own.
@@ -134,9 +134,13 @@ class EditorForm(forms.Form):
     notes = _version_field("notes")
     collections = forms.ModelMultipleChoiceField(
         Collection.objects.none(), required=False, widget=forms.CheckboxSelectMultiple)
+    # Asked for, and shown, only when the user puts their private song in a
+    # shared collection (apps.songbooks.models.asks_to_share).
+    confirm_sharing = forms.BooleanField(required=False, label="Share song with everyone who can access this collection")
 
     def __init__(self, *args, user, song=None, version=None, **kwargs):
         self.user, self.song, self.version = user, song, version
+        self.asks_to_share = False  # see clean()
         editable = Collection.objects.editable_by(user)
         initial = {"visibility": Song._meta.get_field("visibility").default}
         if song:
@@ -150,7 +154,7 @@ class EditorForm(forms.Form):
         self.fields["lyrics"].widget.attrs.update(placeholder="[verse]", spellcheck="false")
         self.fields["lyrics"].help_text = ""
         self.fields["notes"].widget.attrs["rows"] = 2
-        if song and not can_edit_lyrics(user, song.owner_id):
+        if song and not can_edit_words(user, song):
             del self.fields["title"], self.fields["written_by"]
         if song and not can_change_visibility(user, song):
             del self.fields["visibility"]
@@ -171,6 +175,10 @@ class EditorForm(forms.Form):
         visibility = data.get("visibility", self.song.visibility if self.song else None)
         if visibility != Visibility.PUBLIC and any(c.is_featured for c in data.get("collections", [])):
             self.add_error("collections", FEATURED_PUBLIC_ONLY)
+        self.asks_to_share = bool(asks_to_share(data.get("collections", []), self.song or Song(), self.user,
+                                                visibility))
+        if self.asks_to_share and not data.get("confirm_sharing"):
+            self.add_error("collections", "This collection is shared; adding a private song will make the song visible to everyone with access to this collection. To add it, tick the box below.")
         return data
 
     def detail_fields(self):
@@ -196,5 +204,5 @@ class EditorForm(forms.Form):
         if song.default_version_id is None:
             song.default_version = version
             song.save(update_fields=["default_version"])
-        set_song_collections(song, self.fields["collections"].queryset, [c.pk for c in data["collections"]])
+        set_song_collections(song, self.fields["collections"].queryset, [c.pk for c in data["collections"]], user)
         return version

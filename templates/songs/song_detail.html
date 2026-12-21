@@ -27,7 +27,7 @@ data-pagefind-body, so none of it is indexed.)
         {% endfor %}
       </dl>
       {% if collections %}
-      <form class="song-collections" method="post" action="{% url 'song_collections' song.slug %}">
+      <form class="song-collections" method="post" action="{% url 'song_collections' song.slug %}" data-confirm-sharing="Are you sure you want to share this song with everyone who can access this collection?">
         {% csrf_token %}
         <p class="song-more__heading">collections</p>
         {% for collection, checked in collections %}
@@ -38,8 +38,11 @@ data-pagefind-body, so none of it is indexed.)
       {% endif %}
     </div>
   </div>
-  {% if can_edit %}
-  <p class="song-more__actions"><a class="button-primary" data-keep-line href="{% if version %}{{ version.get_edit_url }}{% else %}{% url 'song_edit' song.slug %}{% endif %}">Edit</a></p>
+  {% if can_edit or can_share %}
+  <p class="song-more__actions">
+    {% if can_edit %}<a class="button-primary" data-keep-line href="{% if version %}{{ version.get_edit_url }}{% else %}{% url 'song_edit' song.slug %}{% endif %}">Edit</a>{% endif %}
+    {% if can_share %}<a href="{% url 'song_sharing' song.slug %}">Sharing</a>{% endif %}
+  </p>
   {% endif %}
 </details>
 <script src="{% static 'js/keep_line.js' %}" defer></script>

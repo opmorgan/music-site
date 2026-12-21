@@ -127,9 +127,10 @@ def private_index_dir(user_id):
 
 
 def users_with_private_index():
-    """The users who can see private songs: superusers, and owners of private songs."""
+    """The users who may see private songs: superusers, owners of private
+    songs, and users something is shared with (apps.songbooks Share)."""
     return get_user_model().objects.filter(
-        Q(is_superuser=True) | Q(songs__visibility=Visibility.PRIVATE)
+        Q(is_superuser=True) | Q(songs__visibility=Visibility.PRIVATE) | Q(shares__status="accepted")
     ).distinct()
 
 
