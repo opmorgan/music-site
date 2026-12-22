@@ -176,31 +176,40 @@ h2 { font-size: 1.2rem; }
   text-decoration-thickness: 2px;}
 .navbar nav a.active { color: var(--text-black); }
 
-/* The account menu: the username, which opens a list of account links. */
-.account-menu summary { cursor: pointer; list-style: none; font-style: italic; }
-.account-menu summary::-webkit-details-marker { display: none; }
-.account-menu summary:hover,
-.account-menu button:hover {
+/* The navbar's menus (.nav-menu): Collections, and the account menu (the
+   username), each of which opens a list of links. */
+.nav-menu summary { cursor: pointer; list-style: none; }
+.account-menu summary { font-style: italic; }
+.nav-menu summary::-webkit-details-marker { display: none; }
+.nav-menu summary:hover,
+.nav-menu details[open] summary,   /* while its list is open */
+.nav-menu button:hover {
   text-decoration: underline;
   text-underline-offset: 2px;
   text-decoration-thickness: 2px;
 }
 /* The list hangs from the navbar's bottom edge (its border, on body >
-   header, under the list's top border), lined up with its right edge. */
-.navbar .account-menu ul,
+   header, under the list's top border), lined up with its right edge;
+   js/menus.js stretches it left to the search box's right edge. */
+.navbar .nav-menu ul,
 .navbar__add ul {
   position: absolute;
   top: 100%;
   right: 1rem;
   flex-direction: column;
-  gap: 0.3rem;
-  padding: 0.6rem 1rem;
+  gap: 0;
+  padding: 0.45rem 0;
   white-space: nowrap;
   background: var(--background-accent);
   border: 1px solid var(--line-gray);
 }
-.account-menu form { margin: 0; }
-.account-menu button {
+/* Each menu reaches up and down to the navbar's edges, without moving
+   anything, so the pointer can go from its name to its list without
+   leaving it (js/menus.js closes it as soon as the pointer leaves). */
+.navbar__add,
+.nav-menu details { padding-block: 1rem; margin-block: -1rem; }
+.nav-menu form { margin: 0; }
+.nav-menu button {
   font: inherit;
   color: var(--text-black);
   background: none;
@@ -208,6 +217,19 @@ h2 { font-size: 1.2rem; }
   padding: 0;
   cursor: pointer;
 }
+/* Each item is a row as wide as its list: pointing anywhere on the row
+   points at it. (On phones the account menu's rows are set below.) */
+.navbar__add a,
+.nav-menu ul a,
+.nav-menu button {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.15rem 1rem;
+  text-align: left;
+}
+/* Between the sections of a menu (Collections), as wide as the text. */
+.nav-menu__divider { margin: 0.3rem 1rem; border-top: 1px solid var(--line-gray); }
 /* Hamburger: hidden on desktop */
 #menu-toggle { display: none; }
 .menu-button-container { display: none; }
@@ -335,11 +357,12 @@ h2 { font-size: 1.2rem; }
   .navbar nav ul { flex-direction: column; gap: 0; }
   .navbar nav a { display: block; padding: 0.8rem 1rem; text-align: right; }
   /* In the menu, the account links open in place, under the username. */
-  .account-menu summary,
-  .account-menu button { display: block; box-sizing: border-box; width: 100%; padding: 0.8rem 1rem; text-align: right; }
-  .navbar .account-menu ul { position: static; padding: 0; gap: 0; border: 0; }
-  .navbar .account-menu ul a,
-  .account-menu button { padding-right: 2rem; }
+  .nav-menu details { padding-block: 0; margin-block: 0; }
+  .nav-menu summary,
+  .nav-menu button { display: block; box-sizing: border-box; width: 100%; padding: 0.8rem 1rem; text-align: right; }
+  .navbar .nav-menu ul { position: static; padding: 0; gap: 0; border: 0; }
+  .navbar .nav-menu ul a,
+  .nav-menu button { padding-right: 2rem; }
 }
 
 
@@ -755,8 +778,9 @@ input[type="radio"]:focus-visible { outline: 1px solid var(--text-black); outlin
   color: var(--text-red);
 }
 
-/* The title looks like the song page's heading. */
-.editor__title.editor__title {
+/* The title looks like the song page's heading. (Outweighs the text box
+   rule above, for a collection's title, an input.) */
+.editor .editor__title.editor__title {
   display: block;
   /* One line until js/editor.js fits it to the title; content-box, so
      the padding and border are on top of the lines (see fit()). */
@@ -770,7 +794,9 @@ input[type="radio"]:focus-visible { outline: 1px solid var(--text-black); outlin
   padding-bottom: 0.2rem;
   border-bottom: 1px solid transparent;
 }
-.editor__title:focus { border-bottom-color: var(--line-gray); }
+.editor .editor__title:focus { border-bottom-color: var(--line-gray); }
+/* A collection's title, with its songs under the line. */
+.editor .editor__title.editor__title--ruled { margin-bottom: 1rem; border-bottom-color: var(--line-gray); }
 
 /* The lyrics: a text box over a coloured copy of its text (js/editor.js).
    Both must lay text out identically, so they share every setting that
@@ -998,7 +1024,7 @@ input[type="radio"]:focus-visible { outline: 1px solid var(--text-black); outlin
 /* In it, each result is the song's link, then + (or ✓, already in). */
 :is(*, #\#):is(*, #\#):is(*, #\#) .nav-search .pf-searchbox-result--pick {
   display: flex;
-  align-items: flex-start;
+  align-items: stretch;
   gap: 1rem;
 }
 .pf-searchbox-result--pick > a { flex: 1; min-width: 0; color: inherit; text-decoration: none; }
@@ -1015,7 +1041,21 @@ input[type="radio"]:focus-visible { outline: 1px solid var(--text-black); outlin
   padding: 0 0.3rem;
   cursor: pointer;
 }
-.pick-button:disabled { color: var(--text-light-gray); cursor: default; }
+/* + and ✓ fill the row's height, centred in it beside the title and the
+   excerpt, in one sans-serif font so they match (the page's has no ✓). */
+.pick-button.pick-button {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  padding: 0;
+  font-family: system-ui, sans-serif;
+  font-size: 1.5rem;
+  color: var(--text-black);
+}
+.pick-button:hover { color: var(--text-red); }
+.pick-button.pick-button:disabled { color: var(--text-light-gray); cursor: default; }
 /* The songs in it, each with − to take it out. */
 .collection-songs {
   list-style: none;

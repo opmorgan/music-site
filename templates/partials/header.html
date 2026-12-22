@@ -30,8 +30,8 @@
   <details class="navbar__add hover-menu">
     <summary title="Add Song or Collection" aria-label="Add Song or Collection"></summary>
     <ul>
-      <li><a href="{% url 'song_new' %}">Add new song</a></li>
-      <li><a href="{% url 'collection_new' %}">Add new collection</a></li>
+      <li><a href="{% url 'song_new' %}">New song</a></li>
+      <li><a href="{% url 'collection_new' %}">New collection</a></li>
     </ul>
   </details>
   <script src="{% static 'js/menus.js' %}" defer></script>
@@ -42,9 +42,39 @@
   <nav>
     <ul>
       {% for item in main_menu %}
+      {% if item.menu %}
+      {% comment %}
+      Collections, a menu like the account menu: a new collection and all of
+      them; the user's own (menu_collections), then those shared with them,
+      with their owners, as on the Collections page; managing theirs. Lines
+      (nav-menu__divider) part the sections. The + and ~ are only for the eye.
+      {% endcomment %}
+      <li class="nav-menu">
+        <details class="hover-menu">
+          <summary>{{ item.name }}</summary>
+          <ul>
+            <li><a href="{% url 'collection_new' %}"><span aria-hidden="true">+</span> New collection</a></li>
+            <li><a href="{{ item.url }}">All collections</a></li>
+            <li class="nav-menu__divider" role="separator"></li>
+            {% if menu_collections or menu_shared_collections %}
+            {% for collection in menu_collections %}
+            <li><a href="{{ collection.get_absolute_url }}">{{ collection.name }}</a></li>
+            {% endfor %}
+            {% if menu_collections and menu_shared_collections %}<li class="nav-menu__divider" role="separator"></li>{% endif %}
+            {% for collection in menu_shared_collections %}
+            <li><a href="{{ collection.get_absolute_url }}">{{ collection.name }} <span class="private-mark">({{ collection.owner.username }})</span></a></li>
+            {% endfor %}
+            <li class="nav-menu__divider" role="separator"></li>
+            {% endif %}
+            <li><a href="{% url 'collection_manage' %}"><span aria-hidden="true">~</span> Manage collections</a></li>
+          </ul>
+        </details>
+      </li>
+      {% else %}
       <li>
         <a{% if item.state == "active" %} aria-current="page" class="active"{% elif item.state == "ancestor" %} aria-current="true" class="ancestor"{% endif %} href="{{ item.url }}">{{ item.name }}</a>
       </li>
+      {% endif %}
       {% endfor %}
       {% comment %}
       The account menu, the username, opens without JavaScript (like the song
@@ -52,7 +82,7 @@
       allauth's own wording.
       {% endcomment %}
       {% if user.is_authenticated %}
-      <li class="account-menu">
+      <li class="nav-menu account-menu">
         <details class="hover-menu">
           <summary>{{ user.username }}</summary>
           <ul>

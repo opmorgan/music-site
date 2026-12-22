@@ -1,8 +1,10 @@
+import re
+
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, TestCase
 
-from apps.songbooks.models import Collection
+from apps.songbooks.models import Collection, Share
 from apps.songs.models import Song, Visibility
 from apps.songs.templatetags.lyrics import truncate_at_word
 
@@ -161,7 +163,7 @@ class PageTests(TestCase):
         self.assertNotContains(page, 'href="/tags/"')
         self.client.force_login(self.alice)
         page = self.client.get("/songs/")
-        self.assertContains(page, '<a href="/tags/">Collections</a>', count=1)
+        self.assertContains(page, "<summary>Collections</summary>", count=1)
         self.assertNotContains(page, 'href="/tags/learn/"')
         self.assertContains(page, "<summary>alice</summary>")
         self.assertContains(page, '<a href="/users/alice/">Profile</a>')
@@ -181,14 +183,28 @@ class PageTests(TestCase):
         self.assertContains(response, '<div class="lyrics-block set-off" data-pagefind-ignore>', count=1)
         self.assertContains(response, '<span class="lyric-line">The chorus</span>', count=2)
 
-    def test_menu_item_is_active_on_its_own_page(self):
+    def test_the_collections_menu(self):
+        """New and all; the user's own collections, in their order, then those
+        shared with them (accepted), by name; Manage: each part under a line."""
+        bob = get_user_model().objects.create_user("bob")
         self.client.force_login(self.alice)
-        response = self.client.get("/tags/")
-        self.assertContains(response, 'aria-current="page" class="active" href="/tags/"')
-        response = self.client.get("/users/alice/tags/learn/")
-        self.assertContains(response, 'aria-current="true" class="ancestor" href="/tags/"')
-        response = self.client.get("/users/alice/")
-        self.assertNotContains(response, 'class="ancestor" href="/tags/"')
+        for order, slug in enumerate(["review", "learn", "call"]):
+            self.alice.collections.filter(slug=slug).update(order=order)
+        for name in ("Zebra songs", "Apple songs"):
+            shared = Collection.objects.create(owner=bob, name=name, slug=name.split()[0].lower())
+            Share.objects.create(user=self.alice, collection=shared, status=Share.Status.ACCEPTED)
+        unaccepted = Collection.objects.create(owner=bob, name="Not yet", slug="not-yet")
+        Share.objects.create(user=self.alice, collection=unaccepted)
+        page = self.client.get("/songs/").content.decode()
+        start = page.index("<summary>Collections")
+        menu = page[start:page.index("</details>", start)]
+        line = ("", 'role="separator"')
+        self.assertEqual(re.findall(r'href="([^"]+)"|(role="separator")', menu), [
+            ("/tags/new/", ""), ("/tags/", ""), line,
+            ("/users/alice/tags/review/", ""), ("/users/alice/tags/learn/", ""), ("/users/alice/tags/call/", ""), line,
+            ("/users/bob/tags/apple/", ""), ("/users/bob/tags/zebra/", ""), line,
+            ("/tags/manage/", "")])
+        self.assertIn('Apple songs <span class="private-mark">(bob)</span>', menu)
 
     def test_unknown_pages_are_404(self):
         for url in ("/songs/no-such-song/", "/tags/no-such-tag/", "/users/nobody/", "/users/nobody/songs/"):

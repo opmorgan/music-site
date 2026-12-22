@@ -27,7 +27,8 @@ def site(request):
             state = "active"
         elif url != "/" and path.startswith(url):
             state = "ancestor"
-        menu.append({"name": name, "url": url, "state": state})
+        # Collections opens a menu of the user's collections (header.html).
+        menu.append({"name": name, "url": url, "state": state, "menu": url_name == "collection_list"})
 
     dates = [
         Song.objects.public().aggregate(d=Max("updated_at"))["d"],
@@ -40,6 +41,12 @@ def site(request):
         and (private_index_dir(request.user.pk) / "pagefind-entry.json").exists(),
         "site_title": settings.SITE_TITLE,
         "main_menu": menu,
+        # In the Collections menu: the user's own, in the order Manage
+        # collections gives them, then those shared with them, by name.
+        "menu_collections": request.user.collections.select_related("owner")
+        if request.user.is_authenticated else [],
+        "menu_shared_collections": Collection.objects.shared_with(request.user).select_related("owner")
+        .order_by("name") if request.user.is_authenticated else [],
         # Beside Invitations, in the account menu.
         "pending_invitations": request.user.shares.pending().count() if request.user.is_authenticated else 0,
         "last_updated": max(dates) if dates else None,

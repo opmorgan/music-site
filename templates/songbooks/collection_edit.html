@@ -6,11 +6,13 @@
 {% block main %}
 {% comment %}
 The collection editor, which looks like the song editor: the name like the
-page's heading; then, once the collection is saved, a search box whose
-results each have a + that adds the song, and the songs, each with a −
-that takes it out. Adding and taking out save at once, in the songs form
-(js/collection_editor.js); the rest waits for Save. Without the script
-there is no search box, and − posts the songs form and comes back here.
+page's heading; then a search box whose results each have a + that adds
+the song, and the songs, each with ↑ and ↓ to move it and a − that takes
+it out (js/collection_editor.js, collection_song.html). In a saved
+collection, adding and taking out save at once, in the songs form; the
+order and the rest wait for Save. A new collection's songs are saved with
+it. Without the script there is no search box and no arrows, and − posts
+the songs form and comes back here.
 {% endcomment %}
 {% if collection %}
 <form id="collection-songs" method="post" action="{% url 'collection_songs' collection.pk %}" data-confirm-sharing="This collection is shared; adding a private song will make the song visible to everyone with access to this collection. Add it anyway?">{% csrf_token %}</form>
@@ -18,11 +20,10 @@ there is no search box, and − posts the songs form and comes back here.
 <form class="editor" method="post">
   {% csrf_token %}
   {{ form.name.errors }}
-  <input class="editor__title" type="text" name="{{ form.name.html_name }}" value="{{ form.name.value|default:'' }}"
+  <input class="editor__title editor__title--ruled" type="text" name="{{ form.name.html_name }}" value="{{ form.name.value|default:'' }}"
          placeholder="{{ form.name.label }}" aria-label="{{ form.name.label }}" maxlength="200" required
          {% if not collection %}autofocus{% endif %}>
 
-  {% if collection %}
   {% comment %}
   The header's search box (js/search.js), in pick mode: each result is a
   link, opening in a new tab, and a button from the template here.
@@ -53,7 +54,6 @@ there is no search box, and − posts the songs form and comes back here.
   </ul>
   {% comment %}A row for a song the search box adds.{% endcomment %}
   <template class="collection-song">{% include "songbooks/collection_song.html" with song=None %}</template>
-  {% endif %}
 
   <div class="section-break section-break--open" aria-hidden="true">{% include "partials/section_break.html" %}</div>
   <div class="editor__details">
@@ -79,7 +79,5 @@ there is no search box, and − posts the songs form and comes back here.
     {% if can_delete %}<a class="editor__delete" href="{% url 'collection_delete' collection.pk %}">Delete</a>{% endif %}
   </div>
 </form>
-{% if collection %}
 <script src="{% static 'js/collection_editor.js' %}" defer></script>
-{% endif %}
 {% endblock %}

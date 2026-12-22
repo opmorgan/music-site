@@ -1,9 +1,19 @@
 {% comment %}
 A song in the collection editor's list: its title, linking to it in a new
-tab, and − to take it out (a button of the songs form). With no song, the
-empty row that js/collection_editor.js fills in for a song it adds.
+tab; ↑ and ↓ to move it (js/collection_editor.js shows them); and − to
+take it out. songs, a field of the editor, posts the songs in their order
+(collection_edit). In a saved collection, − is a button of the songs form;
+in a new one, which has no songs form yet, only the script takes it out.
+With no song, the empty row that the script fills in for a song it adds.
 {% endcomment %}
 <li data-song="{{ song.pk|default:'' }}">
+  <input type="hidden" name="songs" value="{{ song.pk|default:'' }}">
   <a href="{{ song.get_absolute_url|default:'' }}" target="_blank">{{ song.display_title }}</a>
+  <button type="button" class="collection-songs__move" data-move="-1" aria-label="TODO: copy" hidden>↑</button>
+  <button type="button" class="collection-songs__move" data-move="1" aria-label="TODO: copy" hidden>↓</button>
+  {% if collection %}
   <button type="submit" form="collection-songs" name="remove" value="{{ song.pk|default:'' }}" aria-label="Remove">−</button>
+  {% else %}
+  <button type="button" name="remove" value="{{ song.pk|default:'' }}" aria-label="Remove">−</button>
+  {% endif %}
 </li>

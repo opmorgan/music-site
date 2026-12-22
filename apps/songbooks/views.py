@@ -12,7 +12,7 @@ from apps.songs.search import rebuild_after_commit
 
 from .forms import CollectionForm, ManageCollectionsFormSet
 from .models import (DEFAULT_COLLECTIONS, FEATURED_PUBLIC_ONLY, FEATURED_SLUG, RESERVED_SLUGS, Collection, add_song,
-                     asks_to_share, can_hold, collection_members, remove_song)
+                     asks_to_share, can_hold, collection_members, put_in_order, remove_song)
 from .sharing import pk_from, confirm_sharing
 
 
@@ -100,13 +100,25 @@ def editable_collection(request, pk):
     return get_object_or_404(Collection.objects.editable_by(request.user), pk=pk)
 
 
+def posted_songs(request):
+    """The songs posted as songs=<song pk> that the user can see, in the
+    order posted, each once."""
+    ids = list(dict.fromkeys(pk_from(value) for value in request.POST.getlist("songs")))
+    songs = Song.objects.visible_to(request.user).in_bulk(ids)
+    return [songs[i] for i in ids if i in songs]
+
+
 @login_required
 def collection_edit(request, pk=None):
-    """/tags/new/ (from the + menu and the Collections page) and
-    /tags/<pk>/edit/: the collection's name, description and visibility.
-    A new collection is saved before songs go in: saving it comes back here,
-    where the search box adds songs (collection_songs)."""
+    """/tags/new/ (from the + and Collections menus) and /tags/<pk>/edit/:
+    the collection's name, description and visibility, and its songs. A
+    saved collection's songs are added and taken out at once, as the search
+    box and − do (collection_songs). The songs are posted with the rest, in
+    their order, as songs=<song pk>: Save puts a saved collection's in that
+    order, and a new one's in."""
     collection = editable_collection(request, pk) if pk else Collection(owner=request.user)
+    # The songs in the editor, in its order.
+    listed = posted_songs(request)
     form = CollectionForm(request.POST or None, instance=collection)
     owns = can_edit(request.user, collection.owner_id)
     if not owns:
@@ -115,16 +127,21 @@ def collection_edit(request, pk=None):
     if request.method == "POST" and form.is_valid():
         if pk:
             form.save()
+            put_in_order(collection, [song.pk for song in listed])
             return redirect(collection)
         collection = form.save(commit=False)
         collection.slug = unique_slug(collection.name, request.user.collections, RESERVED_SLUGS, "collection")
         collection.order = (request.user.collections.aggregate(m=Max("order"))["m"] or 0) + 1
         collection.save()
-        return redirect("collection_edit", collection.pk)
+        # Shared with no one yet, it can hold any of them: there's no
+        # sharing to confirm, and it isn't featured.
+        for song in listed:
+            add_song(collection, song, request.user)
+        return redirect(collection)
     return render(request, "songbooks/collection_edit.html", {
         "form": form,
         "collection": collection if pk else None,
-        "songs": collection.songs_for(request.user) if pk else [],
+        "songs": collection.songs_for(request.user) if pk and request.method == "GET" else listed,
         "cancel_url": collection.get_absolute_url() if pk else reverse("collection_list"),
         "can_delete": pk and owns and not collection.is_featured,
     })

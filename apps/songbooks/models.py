@@ -155,6 +155,20 @@ def add_song(collection, song, user):
         collection.save(update_fields=["updated_at"])
 
 
+def put_in_order(collection, song_ids):
+    """Put collection's songs in the order of song_ids; any it holds that
+    aren't there (added meanwhile by someone else) keep theirs, after them."""
+    items = list(collection.items.order_by("order"))
+    rank = {song_id: n for n, song_id in enumerate(song_ids)}
+    items.sort(key=lambda item: rank.get(item.song_id, len(rank)))  # stable: the rest keep their order
+    changed = []
+    for n, item in enumerate(items, 1):
+        if item.order != n:
+            item.order = n
+            changed.append(item)
+    CollectionItem.objects.bulk_update(changed, ["order"])
+
+
 def remove_song(collection, song_id):
     if collection.items.filter(song_id=song_id).delete()[0]:
         collection.save(update_fields=["updated_at"])

@@ -1,10 +1,10 @@
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 
-from apps.songs.models import Visibility
+from apps.songs.models import Song, Visibility
 from apps.songs.tests.helpers import make_featured, make_song, own_collections
 
-from .models import Collection
+from .models import Collection, add_song
 
 User = get_user_model()
 
@@ -22,15 +22,29 @@ class CollectionTestCase(TestCase):
 
 
 class NewCollectionTests(CollectionTestCase):
-    def test_saving_a_new_collection_leads_to_its_editor_to_add_songs(self):
-        self.assertNotContains(self.client.get("/tags/new/"), "collection-search")  # not until it's saved
+    def test_saving_a_new_collection_leads_to_it(self):
+        self.assertContains(self.client.get("/tags/new/"), "collection-search")
         response = self.new_collection()
         collection = Collection.objects.get(name="Fiddle tunes")
-        self.assertRedirects(response, f"/tags/{collection.pk}/edit/")
+        self.assertRedirects(response, "/users/alice/tags/fiddle-tunes/")
         self.assertEqual((collection.owner, collection.slug, collection.visibility),
                          (self.alice, "fiddle-tunes", Visibility.PRIVATE))
         self.assertEqual([c.name for c in self.alice.collections.all()][-1], "Fiddle tunes")  # last
-        self.assertContains(self.client.get(response.url), "collection-search")
+
+    def test_a_new_collection_takes_the_songs_added_before_saving_it(self):
+        first, second = make_song("first"), make_song("second")
+        hidden = make_song("hidden")
+        Song.objects.filter(pk=hidden.pk).update(owner=self.bob, visibility=Visibility.PRIVATE)
+        add = [second.pk, hidden.pk, first.pk, second.pk]  # bob's private song, which alice can't see, and again
+        # Unsaved (no name), the page keeps them, in their order.
+        page = self.new_collection(name="", songs=add)
+        self.assertEqual(page.status_code, 200)
+        self.assertEqual([s.pk for s in page.context["songs"]], [second.pk, first.pk])
+        self.assertContains(page, f'name="songs" value="{second.pk}"')
+        self.new_collection(songs=add)
+        collection = Collection.objects.get(name="Fiddle tunes")
+        self.assertEqual(list(collection.songs.order_by("collection_items__order")), [second, first])
+        self.assertEqual({i.added_by for i in collection.items.all()}, {self.alice})
 
     def test_slugs_are_unique_and_not_reserved_and_featured_is_the_sites(self):
         for name in ("Fiddle tunes", "Fiddle tunes", "New", "Manage"):
@@ -68,6 +82,17 @@ class EditCollectionTests(CollectionTestCase):
         self.learn.refresh_from_db()
         self.assertEqual((self.learn.name, self.learn.slug, self.learn.description, self.learn.visibility),
                          ("Tunes to learn", "learn", "Soon", Visibility.PUBLIC))
+
+    def test_saving_puts_the_songs_in_the_editors_order(self):
+        a, b, c, late = (make_song(slug) for slug in ("a", "b", "c", "late"))
+        for song in (a, b, c, late):
+            add_song(self.learn, song, self.alice)
+        page = self.client.get(self.url)
+        self.assertContains(page, 'class="collection-songs__move"', count=10)  # ↑ and ↓ each, and the empty row's
+        # late was added (by someone else, say) after the editor opened.
+        self.client.post(self.url, {"name": "Songs to learn", "description": "", "visibility": "private",
+                                    "songs": [c.pk, a.pk, b.pk, 999999]})
+        self.assertEqual(list(self.learn.songs.order_by("collection_items__order")), [c, a, b, late])
 
     def test_only_the_owner_edits_and_sees_edit(self):
         self.assertContains(self.client.get("/users/alice/tags/learn/"), f'href="{self.url}"')
@@ -161,5 +186,5 @@ class SearchIdTests(CollectionTestCase):
 class HoverMenuTests(CollectionTestCase):
     def test_the_header_menus_open_on_hover(self):
         page = self.client.get("/").content.decode()
-        self.assertEqual(page.count('hover-menu"'), 2)  # + and the account menu
+        self.assertEqual(page.count('hover-menu"'), 3)  # +, Collections and the account menu
         self.assertIn("js/menus.js", page)
