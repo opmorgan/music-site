@@ -66,21 +66,23 @@ class DeleteAccountForm(forms.Form):
         return self.cleaned_data["password"]
 
 
-def delete_user(user):
-    """Delete user and everything that's theirs: their songs, with every
+def delete_users(users):
+    """Delete users and everything that's theirs: their songs, with every
     version of them; their versions of other users' songs; and, with the
-    user, their collections and what's shared with them. Songs and versions
+    users, their collections and what's shared with them. Songs and versions
     are kept from going with their owner (on_delete=PROTECT), so they go
-    only from here."""
+    only from here (Delete account, and deleting users in the admin)."""
+    users = list(users)
     with transaction.atomic():
-        Song.objects.filter(owner=user).delete()
-        others = list(Song.objects.filter(versions__owner=user).distinct())
-        LyricVersion.objects.filter(owner=user).delete()
+        Song.objects.filter(owner__in=users).delete()
+        others = list(Song.objects.filter(versions__owner__in=users).distinct())
+        LyricVersion.objects.filter(owner__in=users).delete()
         for song in others:
             song.ensure_default_version()
-        user.delete()
+        for user in users:
+            user.delete()
     # Their songs leave the public index and everyone's private ones, and
-    # their own private index goes.
+    # their own private indexes go.
     rebuild_after_commit()
 
 
@@ -88,12 +90,12 @@ def delete_user(user):
 def delete_account(request):
     """/accounts/delete/ (Delete account, on the Account page): the user
     types DELETE_PHRASE and their password, then deletes their account
-    (delete_user), is signed out, and goes to the home page.
+    (delete_users), is signed out, and goes to the home page.
     js/delete_account.js keeps the button off until both are typed."""
     form = DeleteAccountForm(request.user, request.POST or None)
     if request.method == "POST" and form.is_valid():
         user = request.user
         logout(request)
-        delete_user(user)
+        delete_users([user])
         return redirect("home")
     return render(request, "accounts/delete_account.html", {"form": form, "phrase": DELETE_PHRASE})

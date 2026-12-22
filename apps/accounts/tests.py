@@ -205,7 +205,6 @@ class DeleteAccountTests(TestCase):
         self.assertTrue(User.objects.filter(username="alice").exists())
 
     def test_deleting_takes_everything_of_theirs_and_signs_them_out(self):
-
         self.assertRedirects(self.delete(" DELETE ACCOUNT "), "/", fetch_redirect_response=False)
         self.assertFalse(User.objects.filter(username="alice").exists())
         self.assertFalse(Song.objects.filter(slug="mine").exists())
@@ -223,3 +222,34 @@ class DeleteAccountTests(TestCase):
         self.assertEqual(self.client.post("/accounts/delete/", {"phrase": "DELETE ACCOUNT"},
                                           HTTP_HOST="localhost").status_code, 302)
         self.assertTrue(User.objects.filter(username="alice").exists())
+
+    def assert_alice_is_gone(self):
+        self.assertFalse(User.objects.filter(username="alice").exists())
+        self.assertFalse(Song.objects.filter(slug="mine").exists())
+        self.theirs.refresh_from_db()
+        self.assertEqual(self.theirs.default_version.owner, self.bob)
+
+    def test_the_admin_deletes_users_the_same_way(self):
+        admin = User.objects.create_superuser("admin", password=PASSWORD)
+        self.client.force_login(admin)
+        url = f"/admin/accounts/user/{self.alice.pk}/delete/"
+        page = self.client.get(url, HTTP_HOST="localhost")
+        self.assertNotContains(page, "protected")
+        self.assertContains(page, "Songs: 1")  # hers, as what goes
+        self.assertContains(page, "Lyric versions: 2")  # its, and hers of bob's song
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(url, {"post": "yes"}, HTTP_HOST="localhost")
+        self.assert_alice_is_gone()
+        self.rebuild.assert_called_once_with(None)
+
+    def test_the_admin_deletes_several_users_with_one_rebuild(self):
+        admin = User.objects.create_superuser("admin", password=PASSWORD)
+        self.client.force_login(admin)
+        carol = User.objects.create_user("carol")
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post("/admin/accounts/user/", {
+                "action": "delete_selected", "post": "yes",
+                "_selected_action": [self.alice.pk, carol.pk]}, HTTP_HOST="localhost")
+        self.assert_alice_is_gone()
+        self.assertFalse(User.objects.filter(username="carol").exists())
+        self.rebuild.assert_called_once_with(None)
