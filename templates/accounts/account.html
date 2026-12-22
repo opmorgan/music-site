@@ -2,7 +2,7 @@
 {% load i18n %}
 {% comment %}
 The account menu's Account page: allauth's account pages, in allauth's own
-wording.
+wording, then Delete account (apps.accounts.views.delete_account).
 {% endcomment %}
 {% block head_title %}Account{% endblock %}
 {% block content %}
@@ -10,5 +10,6 @@ wording.
 <ul class="account-links">
   <li><a href="{% url 'account_email' %}">{% trans "Manage Email" %}</a></li>
   <li><a href="{% url 'account_change_password' %}">{% trans "Change Password" %}</a></li>
+  <li><a href="{% url 'delete_account' %}">Delete account</a></li>
 </ul>
 {% endblock %}

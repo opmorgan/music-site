@@ -745,7 +745,8 @@ input[type="radio"]:focus-visible { outline: 1px solid var(--text-black); outlin
   box-sizing: border-box;
 }
 .editor :focus { outline: none; }
-.editor ::placeholder { color: var(--text-light-gray); opacity: 1; }
+.editor ::placeholder,
+.password-input ::placeholder { color: var(--text-light-gray); opacity: 1; }
 .editor .errorlist {
   list-style: none;
   margin: 0 0 1rem;

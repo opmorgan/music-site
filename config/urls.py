@@ -38,6 +38,7 @@ urlpatterns = [
     path("users/<str:username>/tags/<slug:slug>/", songbook_views.user_collection, name="user_collection"),
     path("accounts/", account_views.account, name="account"),
     path("accounts/invitations/", sharing.invitations, name="invitations"),
+    path("accounts/delete/", account_views.delete_account, name="delete_account"),
     path("accounts/", include("allauth.urls")),
     path("admin/", admin.site.urls),
 ]

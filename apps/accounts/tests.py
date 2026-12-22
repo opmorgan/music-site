@@ -14,6 +14,10 @@ from django.core.mail.backends.base import BaseEmailBackend
 from django.forms import model_to_dict
 from django.test import TestCase, override_settings
 
+from apps.songbooks.models import Collection, Share
+from apps.songs.models import LyricVersion, Song
+from apps.songs.tests.helpers import make_song, own_collections
+
 User = get_user_model()
 
 PASSWORD = "a long pass phrase"
@@ -156,3 +160,66 @@ class UserAdminTests(TestCase):
             self.assertFalse(index.exists())
         boss.refresh_from_db()
         self.assertFalse(boss.is_superuser)
+
+
+class DeleteAccountTests(TestCase):
+    def setUp(self):
+        patcher = mock.patch("apps.songs.search.rebuild_in_background")
+        self.rebuild = patcher.start()
+        self.addCleanup(patcher.stop)
+        self.alice = User.objects.create_user("alice", password=PASSWORD)
+        self.bob = User.objects.create_user("bob")
+        self.mine = make_song("mine")
+        Song.objects.filter(pk=self.mine.pk).update(owner=self.alice)
+        LyricVersion.objects.filter(song=self.mine).update(owner=self.alice)
+        # A song of bob's, with a version of alice's, which is its default.
+        self.theirs = make_song("theirs")
+        Song.objects.filter(pk=self.theirs.pk).update(owner=self.bob)
+        LyricVersion.objects.filter(song=self.theirs).update(owner=self.bob)
+        hers = LyricVersion.objects.create(song=self.theirs, owner=self.alice)
+        Song.objects.filter(pk=self.theirs.pk).update(default_version=hers)
+        own_collections(self.bob)["learn"].songs.add(self.mine)
+        Share.objects.create(user=self.alice, collection=own_collections(self.bob)["review"])
+        self.client.force_login(self.alice)
+
+    def delete(self, phrase, password=PASSWORD):
+        with self.captureOnCommitCallbacks(execute=True):
+            return self.client.post("/accounts/delete/", {"phrase": phrase, "password": password},
+                                    HTTP_HOST="localhost")
+
+    def test_the_account_page_links_to_it(self):
+        self.assertContains(self.client.get("/accounts/", HTTP_HOST="localhost"), 'href="/accounts/delete/"')
+
+    def test_only_the_exact_phrase_deletes(self):
+        page = self.client.get("/accounts/delete/", HTTP_HOST="localhost")
+        self.assertContains(page, 'data-phrase="DELETE ACCOUNT"')
+        for phrase in ("", "delete account", "DELETE"):
+            self.assertEqual(self.delete(phrase).status_code, 200)
+        self.assertTrue(User.objects.filter(username="alice").exists())
+
+    def test_only_with_the_right_password(self):
+        self.assertContains(self.client.get("/accounts/delete/", HTTP_HOST="localhost"),
+                            'autocomplete="current-password"')
+        for password in ("", "wrong", PASSWORD.upper()):
+            self.assertEqual(self.delete("DELETE ACCOUNT", password).status_code, 200)
+        self.assertTrue(User.objects.filter(username="alice").exists())
+
+    def test_deleting_takes_everything_of_theirs_and_signs_them_out(self):
+
+        self.assertRedirects(self.delete(" DELETE ACCOUNT "), "/", fetch_redirect_response=False)
+        self.assertFalse(User.objects.filter(username="alice").exists())
+        self.assertFalse(Song.objects.filter(slug="mine").exists())
+        self.assertFalse(Collection.objects.filter(owner__username="alice").exists())
+        self.assertFalse(Share.objects.exists())
+        self.assertFalse(LyricVersion.objects.filter(song__owner=self.bob).exclude(owner=self.bob).exists())
+        self.theirs.refresh_from_db()
+        self.assertEqual(self.theirs.default_version.owner, self.bob)  # bob's own, now
+        self.assertFalse(self.bob.collections.get(slug="learn").items.exists())
+        self.rebuild.assert_called_once_with(None)  # every search index
+        self.assertEqual(self.client.get("/accounts/", HTTP_HOST="localhost").status_code, 302)  # signed out
+
+    def test_visitors_are_asked_to_sign_in(self):
+        self.client.logout()
+        self.assertEqual(self.client.post("/accounts/delete/", {"phrase": "DELETE ACCOUNT"},
+                                          HTTP_HOST="localhost").status_code, 302)
+        self.assertTrue(User.objects.filter(username="alice").exists())

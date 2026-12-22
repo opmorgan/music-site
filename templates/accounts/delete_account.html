@@ -1,0 +1,26 @@
+{% extends "allauth/layouts/base.html" %}
+{% load static %}
+{% comment %}
+Delete account (apps.accounts.views.delete_account), as a .password-card,
+like Change Password: what deleting does, then a box to type the phrase
+in, and the password (with show/hide, from js/password.js). Delete stays
+off until both are typed (js/delete_account.js); without the script, the
+server checks them.
+{% endcomment %}
+{% block head_title %}Delete account{% endblock %}
+{% block content %}
+<form class="password-card" method="post">
+  <h1>Delete account</h1>
+  <div class="password-card__body">
+    {% csrf_token %}
+    <p>Deleting your account will permanently delete all of your songs and collections. This action cannot be undone.</p>
+    {% include "account/card_fields.html" %}
+  </div>
+  <div class="password-card__foot">
+    <button type="submit" class="button-primary" data-phrase="{{ phrase }}">Delete</button>
+    <a href="{% url 'account' %}">Cancel</a>
+  </div>
+</form>
+<script src="{% static 'js/password.js' %}" defer></script>
+<script src="{% static 'js/delete_account.js' %}" defer></script>
+{% endblock content %}
