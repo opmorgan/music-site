@@ -3,7 +3,11 @@
 {% block title %}{{ collection.name }} | {% endblock %}
 
 {% block main %}
-<h1 class="list-header">{{ collection.name }}</h1>
+{% comment %}The name, and for someone who can edit it, a pen to the editor.{% endcomment %}
+<div class="heading-row">
+  <h1 class="list-header">{{ collection.name }}</h1>
+  {% if edit_url %}<a class="heading-row__edit" href="{{ edit_url }}" aria-label="Edit"></a>{% endif %}
+</div>
 {% if collection.description %}{{ collection.description|linebreaks }}{% endif %}
 {% for song in songs %}
 {% include "partials/song_preview.html" %}

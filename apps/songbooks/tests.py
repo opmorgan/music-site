@@ -50,7 +50,7 @@ class NewCollectionTests(CollectionTestCase):
         for name in ("Fiddle tunes", "Fiddle tunes", "New", "Manage"):
             self.new_collection(name=name)
         self.assertEqual(sorted(self.alice.collections.values_list("slug", flat=True)),
-                         ["call", "fiddle-tunes", "fiddle-tunes-2", "learn", "manage-2", "new-2", "review"])
+                         ["call", "fiddle-tunes", "fiddle-tunes-2", "learn", "manage-1", "new-1", "review"])
         response = self.new_collection(name=" Featured ")
         self.assertEqual(response.status_code, 200)
         self.assertFalse(self.alice.collections.filter(name__iexact="featured").exists())
@@ -75,6 +75,16 @@ class EditCollectionTests(CollectionTestCase):
         self.learn = own_collections(self.alice)["learn"]
         self.url = f"/tags/{self.learn.pk}/edit/"
 
+    def test_its_page_has_a_pen_to_the_editor_for_who_can_edit_it(self):
+        pen = f'<a class="heading-row__edit" href="{self.url}" aria-label="Edit"></a>'
+        self.assertContains(self.client.get(self.learn.get_absolute_url()), pen)
+        self.learn.visibility = Visibility.PUBLIC
+        self.learn.save()
+        self.client.force_login(self.bob)
+        page = self.client.get(self.learn.get_absolute_url())
+        self.assertContains(page, "Songs to learn")
+        self.assertNotContains(page, "heading-row__edit")
+
     def test_renaming_keeps_the_address(self):
         response = self.client.post(self.url, {"name": "Tunes to learn", "description": "Soon",
                                                "visibility": "public"})
@@ -88,7 +98,7 @@ class EditCollectionTests(CollectionTestCase):
         for song in (a, b, c, late):
             add_song(self.learn, song, self.alice)
         page = self.client.get(self.url)
-        self.assertContains(page, 'class="collection-songs__move"', count=10)  # ↑ and ↓ each, and the empty row's
+        self.assertContains(page, 'class="edit-list__move"', count=10)  # ↑ and ↓ each, and the empty row's
         # late was added (by someone else, say) after the editor opened.
         self.client.post(self.url, {"name": "Songs to learn", "description": "", "visibility": "private",
                                     "songs": [c.pk, a.pk, b.pk, 999999]})
@@ -150,19 +160,22 @@ class FeaturedTests(CollectionTestCase):
 
 
 class ManageCollectionsTests(CollectionTestCase):
-    def test_rename_and_reorder(self):
+    def test_reorder(self):
         call, review, learn = self.alice.collections.all()
         page = self.client.get("/tags/manage/")
         self.assertContains(page, 'name="form-0-ORDER"')
+        self.assertContains(page, f'href="{call.get_absolute_url()}">Songs to call</a>')
         self.assertNotContains(page, "/tags/featured/")
         response = self.client.post("/tags/manage/", {
             "form-TOTAL_FORMS": 3, "form-INITIAL_FORMS": 3,
-            "form-0-id": call.pk, "form-0-name": "Call", "form-0-ORDER": 3,
-            "form-1-id": review.pk, "form-1-name": "Review", "form-1-ORDER": 1,
-            "form-2-id": learn.pk, "form-2-name": "Learn", "form-2-ORDER": 2,
+            "form-0-id": call.pk, "form-0-name": "Renamed", "form-0-ORDER": 3,
+            "form-1-id": review.pk, "form-1-ORDER": 1,
+            "form-2-id": learn.pk, "form-2-ORDER": 2,
         })
         self.assertRedirects(response, "/tags/")
-        self.assertEqual([c.name for c in self.alice.collections.all()], ["Review", "Learn", "Call"])
+        # Renaming is the collection editor's: a name sent here is ignored.
+        self.assertEqual([c.name for c in self.alice.collections.all()],
+                         ["Songs to review", "Songs to learn", "Songs to call"])
 
     def test_only_their_own(self):
         theirs = own_collections(self.bob)["learn"]
@@ -173,6 +186,28 @@ class ManageCollectionsTests(CollectionTestCase):
         theirs.refresh_from_db()
         self.assertEqual(theirs.name, "Songs to learn")
         self.assertEqual(Collection.objects.count(), 6)  # nothing new either
+
+
+class SongIndexTests(CollectionTestCase):
+    def test_every_song_the_user_can_see_by_title(self):
+        make_song("zebra", "zebra song", sections=[("verse", "Stripes <and> " + "long " * 20)])
+        make_song("apple", "Apple Song")
+        mine = make_song("mine", "Mine", visibility=Visibility.PRIVATE)
+        Song.objects.filter(pk=mine.pk).update(owner=self.alice)
+        make_song("theirs", "Theirs", visibility=Visibility.PRIVATE)
+        self.assertContains(self.client.get("/tags/new/"), 'data-all-url="/songs/all.json"')
+        songs = self.client.get("/songs/all.json").json()
+        self.assertEqual([s["meta"]["title"] for s in songs], ["Apple Song", "Mine", "zebra song"])
+        self.assertEqual(songs[0], {"url": "/songs/apple/", "meta": {"title": "Apple Song", "song_id": str(Song.objects.get(slug="apple").pk)},
+                                    "excerpt": "A line"})
+        self.assertTrue(songs[2]["excerpt"].startswith("Stripes &lt;and&gt; long"))
+        self.assertTrue(songs[2]["excerpt"].endswith("..."))
+
+    def test_visitors_get_the_public_songs(self):
+        make_song("public")
+        make_song("private", visibility=Visibility.PRIVATE)
+        self.client.logout()
+        self.assertEqual([s["url"] for s in self.client.get("/songs/all.json").json()], ["/songs/public/"])
 
 
 class SearchIdTests(CollectionTestCase):

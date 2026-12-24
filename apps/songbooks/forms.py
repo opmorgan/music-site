@@ -6,7 +6,7 @@ from .models import FEATURED_SLUG, Collection
 
 class CollectionForm(forms.ModelForm):
     """A collection's name, description and visibility (the collection
-    editor), or its name alone (Manage collections)."""
+    editor)."""
 
     class Meta:
         model = Collection
@@ -21,8 +21,8 @@ class CollectionForm(forms.ModelForm):
         return name
 
 
-# Manage collections: each of the user's collections' names, in order.
-# Without JavaScript the order is a number beside each; with it
-# (js/collection_manage.js), arrows move the rows.
+# Manage collections: the order of the user's collections. Without
+# JavaScript it's a number beside each; with it (js/collection_manage.js),
+# arrows move the rows. (They're renamed in the collection editor.)
 ManageCollectionsFormSet = forms.modelformset_factory(
-    Collection, form=CollectionForm, fields=["name"], extra=0, can_order=True, edit_only=True)
+    Collection, fields=[], extra=0, can_order=True, edit_only=True)

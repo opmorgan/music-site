@@ -195,7 +195,7 @@ def collection_delete(request, pk):
 @login_required
 def collection_manage(request):
     """/tags/manage/ (Manage collections, on the Collections page): the
-    user's collections, to rename and put in order."""
+    user's collections, to put in order."""
     formset = ManageCollectionsFormSet(request.POST or None, queryset=request.user.collections.all())
     if request.method == "POST" and formset.is_valid():
         # Only the user's own: a form for any other collection (not in the

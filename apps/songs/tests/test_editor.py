@@ -37,8 +37,8 @@ class AddSongTests(EditorTestCase):
     def test_the_plus_menu_is_in_the_navbar_and_asks_visitors_to_log_in(self):
         page = self.get("/").content.decode()
         menu = page[page.index('<details class="navbar__add hover-menu">'):page.index("</details>")]
-        self.assertIn('<a href="/songs/new/">New song</a>', menu)
-        self.assertIn('<a href="/tags/new/">New collection</a>', menu)
+        self.assertIn('<a href="/songs/new/"><span aria-hidden="true">+</span> New song</a>', menu)
+        self.assertIn('<a href="/tags/new/"><span aria-hidden="true">+</span> New collection</a>', menu)
         response = self.get("/songs/new/")
         self.assertRedirects(response, "/accounts/login/?next=/songs/new/", fetch_redirect_response=False)
 
@@ -59,6 +59,12 @@ class AddSongTests(EditorTestCase):
                          [("verse", "Send me the pillow"), ("chorus", "That you dream on"), ("chorus", "")])
         self.assertEqual(list(learn.songs.all()), [song])
         self.rebuild.assert_called_once()
+
+    def test_a_title_that_is_another_pages_address_gets_a_suffix(self):
+        self.client.force_login(self.alice)
+        for title in ("New", "Public", "Recent"):
+            self.save_song("/songs/new/", title=title, visibility="private")
+        self.assertEqual(sorted(Song.objects.values_list("slug", flat=True)), ["new-1", "public-1", "recent-1"])
 
 
 class EditSongTests(EditorTestCase):

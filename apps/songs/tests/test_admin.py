@@ -77,11 +77,11 @@ class SongAdminTests(TestCase):
         self.assertEqual(dict(song.versions.values_list("pk", "owner")),
                          {song.default_version_id: bob.pk, second.pk: bob.pk, carols.pk: carol.pk})
 
-    def test_a_slug_that_is_another_pages_address_is_refused(self):
-        for slug in ("new", "public", "recent"):
-            response = self.post_song("/admin/songs/song/add/", slug=slug)
-            self.assertIn("slug", response.context["adminform"].form.errors)
-        self.assertFalse(Song.objects.exists())
+    def test_a_slug_that_is_another_pages_address_gets_a_suffix(self):
+        for slug in ("new", "public", "recent", "new"):
+            self.assertEqual(self.post_song("/admin/songs/song/add/", slug=slug).status_code, 302)
+        self.assertEqual(sorted(Song.objects.values_list("slug", flat=True)),
+                         ["new-1", "new-2", "public-1", "recent-1"])
 
     def test_add_a_song_to_a_collection_from_its_page(self):
         featured = make_featured()

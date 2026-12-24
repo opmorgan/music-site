@@ -17,7 +17,13 @@
 // a new tab, and a button from the box's <template class="pick-button">,
 // with the song's id (data-song). Enter presses the selected row's button.
 // After each search the box fires "results", for js/collection_editor.js
-// to set the buttons.
+// to set the buttons. With data-all-url, the box lists every song the user
+// can see while it's empty (clicked, focused, or cleared): the server's
+// list, shaped like Pagefind's results, fetched once. With data-within (a
+// collection's page), it finds only the songs whose URLs that lists. A box
+// in a hidden wrapper (.nav-search[hidden]) is shown once it's set up, as
+// it does nothing without this script. The X at the input's end, shown
+// while there's text, empties it.
 (() => {
   "use strict";
 
@@ -55,12 +61,19 @@
   }
 
   function setUp(root) {
+    const wrapper = root.closest(".nav-search");
+    if (wrapper) wrapper.hidden = false;
     const container = root.querySelector(".pf-searchbox");
     const input = root.querySelector(".pf-searchbox-input");
+    const clear = root.querySelector(".search-clear");
     const list = root.querySelector(".pf-searchbox-results");
     const status = root.querySelector(".pf-searchbox-status");
     const announcer = root.querySelector("[aria-live]");
     const pickButton = "pick" in root.dataset && root.querySelector("template.pick-button");
+    const allUrl = root.dataset.allUrl;
+    const within = root.dataset.within && new Set(root.dataset.within.split(" "));
+    const found = (items) => (within ? items.filter((item) => within.has(item.url)) : items);
+    let allSongs = null;   // promise of the list at allUrl
 
     let searchId = 0;      // the newest search; older ones are discarded
     let finishedId = 0;    // the newest search whose results are shown
@@ -162,11 +175,13 @@
       if (items.length) {
         hideStatus();
         select(0);
-        announcer.textContent = `${items.length} result${items.length === 1 ? "" : "s"} for ${query}`;
+        announcer.textContent = query ? `${items.length} result${items.length === 1 ? "" : "s"} for ${query}`
+          : "TODO: copy";  // every song (allUrl)
       } else {
         select(-1);
-        showStatus(`No results for ${query}`, "empty");
-        announcer.textContent = `No results for ${query}`;
+        const none = query ? `No results for ${query}` : "TODO: copy";  // no songs at all (allUrl)
+        showStatus(none, "empty");
+        announcer.textContent = none;
       }
       open();
     }
@@ -179,8 +194,16 @@
         const pf = await loadPagefind(root);
         const search = await pf.search(query);
         if (id !== searchId) return;
-        const items = await Promise.all(search.results.slice(0, MAX_RESULTS).map((r) => r.data()));
-        if (id !== searchId) return;
+        // Only data() says a result's URL, so with data-within, load them a
+        // batch at a time until there are enough of its songs.
+        let items = [];
+        for (let i = 0; i < search.results.length && items.length < MAX_RESULTS; i += MAX_RESULTS) {
+          const batch = await Promise.all(search.results.slice(i, i + MAX_RESULTS).map((r) => r.data()));
+          if (id !== searchId) return;
+          items.push(...found(batch));
+          if (!within) break;
+        }
+        items = items.slice(0, MAX_RESULTS);
         render(id, query, items);
       } catch (error) {
         console.error(error);
@@ -193,8 +216,21 @@
       }
     }
 
+    function showAll() {
+      const id = ++searchId;
+      allSongs ||= fetch(allUrl).then((response) => (response.ok ? response.json() : Promise.reject(response)));
+      allSongs.then(
+        (items) => { if (id === searchId) render(id, "", found(items)); },
+        () => { allSongs = null; },  // try again next time
+      );
+    }
+
     function startSearch() {
       const query = input.value.trim();
+      if (!query && allUrl) {
+        showAll();
+        return;
+      }
       const id = ++searchId;
       if (!query) {
         list.replaceChildren();
@@ -217,7 +253,18 @@
     // ---- Events -------------------------------------------------------------
 
     input.addEventListener("focus", () => { loadPagefind(root).catch(() => {}); });
+    // Every song, before anything is typed (or after Escape closed the list).
+    ["focus", "click"].forEach((type) => input.addEventListener(type, () => {
+      if (allUrl && !isOpen() && !input.value.trim()) showAll();
+    }));
     input.addEventListener("input", startSearch);
+    input.addEventListener("input", () => { clear.hidden = !input.value; });
+    clear.addEventListener("click", () => {
+      input.value = "";
+      clear.hidden = true;
+      input.focus();
+      startSearch();
+    });
 
     input.addEventListener("keydown", (event) => {
       if (event.isComposing) return; // typing with an input method editor

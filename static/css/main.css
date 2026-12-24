@@ -5,6 +5,7 @@
   --line-gray: #999999;
   --text-black: #111111;
   --text-light-gray: #777777;
+  --text-very-light-gray: #aaaaaa;
   --text-red: #A11212;
   /* A tint behind "system" text, such as the password rules. */
   --background-highlight: rgb(17 17 17 / 0.05);
@@ -117,6 +118,33 @@ h1.list-header {
   border-bottom: 1px solid var(--line-gray);
 }
 
+/* A heading with an icon at its right end (a collection's pen, to edit
+   it): the heading's line runs under both. The icon sits on the heading's
+   baseline, then moves down so its middle is the middle of a small letter
+   (half the x-height up; ex is the heading's, as the link has its size). */
+.heading-row {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+  padding-bottom: 0.2rem;
+  border-bottom: 1px solid var(--line-gray);
+}
+.heading-row > h1.list-header { flex: 1; min-width: 0; margin: 0; padding: 0; border: 0; }
+.heading-row__edit {
+  flex: none;
+  display: flex;
+  font-size: 1.6rem;  /* as h1's: for ex */
+  transform: translateY(calc(50% - 0.5ex));
+  color: var(--text-very-light-gray);
+}
+.heading-row__edit:hover { color: var(--text-black); }
+.heading-row__edit::before {
+  --icon: url("../icons/nib.svg");
+  width: 28px;
+  height: 28px;
+}
+
 h1.song-title {
   margin-top: 0;
   margin-bottom: 0.75rem;
@@ -137,6 +165,45 @@ a:hover {
 
 h1 { font-size: 1.6rem; }
 h2 { font-size: 1.2rem; }
+
+
+/* ---------- Buttons that look like links ---------- */
+/* Before the rules that restyle some of them (the navbar's, on phones). */
+.editor__actions button,
+.song-collections button,
+.account button,
+.nav-menu button,
+.sharing button:not(.button-primary),
+.invitations button:not(.button-primary),
+button.pick-button,
+.edit-list__move,
+.edit-list__remove {
+  font: inherit;
+  color: var(--text-red);
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.editor__actions button:hover,
+.song-collections button:hover,
+.account button:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+
+/* ---------- Icons (static/icons/) ---------- */
+/* Drawn in their element's color by a ::before that the element sizes
+   and places, from the file its --icon names. */
+button.pick-button::before,
+.search-clear::before,
+.heading-row__edit::before {
+  content: "";
+  background: currentColor;
+  -webkit-mask: var(--icon) center / contain no-repeat;
+  mask: var(--icon) center / contain no-repeat;
+}
 
 
 /* ---------- Navbar ---------- */
@@ -190,12 +257,16 @@ h2 { font-size: 1.2rem; }
 }
 /* The list hangs from the navbar's bottom edge (its border, on body >
    header, under the list's top border), lined up with its right edge;
-   js/menus.js stretches it left to the search box's right edge. */
+   js/menus.js stretches it left to the search box's right edge. It's never
+   narrower than its widest item ("Manage collections", with its padding),
+   so on phones, where the search box reaches the +, it isn't cut off. */
 .navbar .nav-menu ul,
 .navbar__add ul {
   position: absolute;
   top: 100%;
   right: 1rem;
+  box-sizing: border-box;
+  min-width: 180px;
   flex-direction: column;
   gap: 0;
   padding: 0.45rem 0;
@@ -208,15 +279,16 @@ h2 { font-size: 1.2rem; }
    leaving it (js/menus.js closes it as soon as the pointer leaves). */
 .navbar__add,
 .nav-menu details { padding-block: 1rem; margin-block: -1rem; }
-.nav-menu form { margin: 0; }
-.nav-menu button {
-  font: inherit;
-  color: var(--text-black);
-  background: none;
-  border: 0;
-  padding: 0;
-  cursor: pointer;
+/* And sideways halfway into the gaps between them (the navbar's and the
+   menu's, both 1rem), so there's no space between two that's neither.
+   Not on phones, where the menu is a column (and nothing hovers). */
+@media (min-width: 501px) {
+  .navbar__add,
+  .nav-menu details,
+  .navbar nav > ul > li > a { padding-inline: 0.5rem; margin-inline: -0.5rem; }
 }
+.nav-menu form { margin: 0; }
+.nav-menu button { color: var(--text-black); }
 /* Each item is a row as wide as its list: pointing anywhere on the row
    points at it. (On phones the account menu's rows are set below.) */
 .navbar__add a,
@@ -286,6 +358,40 @@ h2 { font-size: 1.2rem; }
   text-decoration-thickness: 1px;
 }
 
+/* The magnifying glass: Pagefind's own (icons/search.svg), served from
+   here with the site's other icons. */
+:is(*, #\#):is(*, #\#):is(*, #\#) .nav-search .pf-searchbox-input-wrapper::before {
+  -webkit-mask-image: url("../icons/search.svg");
+  mask-image: url("../icons/search.svg");
+}
+/* The X that empties the box (partials/search_box.html): Material Icons'
+   "close" (icons/close.svg), mirroring Pagefind's magnifying glass: centred
+   as far from the right edge (17px) as it is from the left, and as heavy
+   (at 20px, the X is about 12px across, its lines as thick as the glass's).
+   The button is the input's height and reaches its edge. The input keeps
+   its text clear of it. (Not a pf- class: Pagefind's CSS resets those.) */
+.search-clear {
+  position: absolute;
+  top: 0;
+  inset-inline-end: 0;
+  width: 34px;
+  height: var(--pf-input-height);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pf-text-muted);
+  cursor: pointer;
+}
+.search-clear:hover { color: var(--text-black); }
+.search-clear::before {
+  --icon: url("../icons/close.svg");
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 20px;
+  height: 20px;
+}
+:is(*, #\#):is(*, #\#):is(*, #\#) .nav-search .pf-searchbox-input-wrapper .pf-searchbox-input { padding-inline-end: 34px; }
 :is(*, #\#):is(*, #\#):is(*, #\#) .nav-search .pf-searchbox-input:focus,
 :is(*, #\#):is(*, #\#):is(*, #\#) .nav-search .pf-searchbox-input:focus-visible {
   border-color: var(--pf-border);
@@ -358,6 +464,7 @@ h2 { font-size: 1.2rem; }
   .navbar nav a { display: block; padding: 0.8rem 1rem; text-align: right; }
   /* In the menu, the account links open in place, under the username. */
   .nav-menu details { padding-block: 0; margin-block: 0; }
+  .nav-menu__divider { display: none; }  /* the lines between a menu's sections: only where it hangs */
   .nav-menu summary,
   .nav-menu button { display: block; box-sizing: border-box; width: 100%; padding: 0.8rem 1rem; text-align: right; }
   .navbar .nav-menu ul { position: static; padding: 0; gap: 0; border: 0; }
@@ -564,7 +671,7 @@ input[type="radio"] {
 input[type="checkbox"]:checked {
   /* A white tick on the red. */
   background: center / 80% no-repeat
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='square'%3E%3Cpath d='M2 6.5l2.6 2.6L10 3.2'/%3E%3C/svg%3E"),
+    url("../icons/checkbox-tick.svg"),
     rgb(161 18 18 / 0.62);
   border-color: var(--text-red);
 }
@@ -576,23 +683,6 @@ input[type="radio"]:checked {
 input[type="checkbox"]:focus-visible,
 input[type="radio"]:focus-visible { outline: 1px solid var(--text-black); outline-offset: 2px; }
 
-/* ---------- Buttons that look like links ---------- */
-.editor__actions button,
-.song-collections button,
-.account button {
-  font: inherit;
-  color: var(--text-red);
-  background: none;
-  border: 0;
-  padding: 0;
-  cursor: pointer;
-}
-.editor__actions button:hover,
-.song-collections button:hover,
-.account button:hover {
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
 
 
 /* ---------- The + menu in the navbar (add a song or a collection) ---------- */
@@ -607,7 +697,7 @@ input[type="radio"]:focus-visible { outline: 1px solid var(--text-black); outlin
   position: relative;
   width: 30px;
   height: 30px;
-  color: var(--text-black);
+  color: var(--text-light-gray);   /* gray, black when pointed at: as the site's other icons */
   cursor: pointer;
 }
 .navbar__add summary::-webkit-details-marker { display: none; }
@@ -623,7 +713,7 @@ input[type="radio"]:focus-visible { outline: 1px solid var(--text-black); outlin
 }
 .navbar__add summary::after { transform: rotate(90deg); }
 .navbar__add summary:hover,
-.navbar__add[open] summary { color: var(--text-red); }
+.navbar__add[open] summary { color: var(--text-black); }
 .navbar__add ul {
   display: flex;
   list-style: none;
@@ -1028,67 +1118,65 @@ input[type="radio"]:focus-visible { outline: 1px solid var(--text-black); outlin
   gap: 1rem;
 }
 .pf-searchbox-result--pick > a { flex: 1; min-width: 0; color: inherit; text-decoration: none; }
-.pick-button,
-.collection-songs button,
-.manage-collections button {
+/* + and ✓ are Material Icons' "add" and "check" (icons/), drawn in the
+   button's color: gray, as the song previews' text, and black when
+   pointed at, like the site's other icons. The button is the whole right
+   end of the row, out to its edges (the result's padding, and the gap
+   before it), so all of it is pointing at the button; the icon stays
+   centred where it was. */
+button.pick-button {
+  --icon: url("../icons/add.svg");
   flex: none;
-  font: inherit;
-  font-size: 1.2rem;
-  line-height: 1;
-  color: var(--text-red);
-  background: none;
-  border: 0;
-  padding: 0 0.3rem;
-  cursor: pointer;
-}
-/* + and ✓ fill the row's height, centred in it beside the title and the
-   excerpt, in one sans-serif font so they match (the page's has no ✓). */
-.pick-button.pick-button {
   align-self: stretch;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 2rem;
-  padding: 0;
-  font-family: system-ui, sans-serif;
-  font-size: 1.5rem;
-  color: var(--text-black);
+  width: 4rem;
+  margin: -0.5rem -1rem -0.5rem -1rem;
+  color: var(--text-light-gray);
 }
-.pick-button:hover { color: var(--text-red); }
-.pick-button.pick-button:disabled { color: var(--text-light-gray); cursor: default; }
-/* The songs in it, each with − to take it out. */
-.collection-songs {
+button.pick-button::before {
+  width: 24px;
+  height: 24px;
+}
+button.pick-button:hover { color: var(--text-black); }
+/* ✓: the song is in the collection; clicking takes it out. */
+button.pick-button[aria-pressed="true"] { --icon: url("../icons/check.svg"); }
+button.pick-button:disabled { cursor: progress; }  /* while it saves */
+/* A list to edit (.edit-list): the editor's songs, and Manage collections.
+   A row each: the title (a song's in red, a collection's in black), then
+   ↑ and ↓ (shown by the page's script) and −, gray until pointed at. Each
+   symbol's button is the row's full height and reaches halfway into the
+   gaps beside it (padding, less the margin), so there's no space between
+   them that isn't one of them. The title's padding is the rows' spacing. */
+.edit-list {
   list-style: none;
   margin: 0 0 1rem;
   padding: 0;
 }
-.collection-songs li {
+.edit-list li {
   display: flex;
   align-items: baseline;
   gap: 1rem;
-  padding: 0.2rem 0;
 }
-.collection-songs a { flex: 1; min-width: 0; }
-.collection-songs button { color: var(--text-light-gray); }
-.collection-songs button:hover { color: var(--text-red); }
-/* Manage collections: a row each: order (or arrows), name, Delete. */
-.manage-collections {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.manage-collections li {
+.edit-list__title { flex: 1; min-width: 0; padding-block: 0.2rem; }
+.edit-list__title--black { color: var(--text-black); }
+.edit-list__move,
+.edit-list__remove {
+  flex: none;
+  align-self: stretch;
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.6rem;
-  padding: 0.4rem 0;
-  border-bottom: 1px solid var(--line-gray);
+  align-items: center;
+  font-size: 1.2rem;
+  line-height: 1;
+  padding: 0 0.8rem;
+  margin-inline: -0.5rem;
+  color: var(--text-light-gray);
 }
-.manage-collections input[type="text"] { flex: 1; min-width: 8rem; }
-.manage-collections .manage-collections__order { width: 3rem; flex: none; }
-.manage-collections a { font-size: 0.85rem; color: var(--text-light-gray); }
-.manage-collections .errorlist { flex-basis: 100%; margin: 0; }
+.edit-list__move:hover,
+.edit-list__remove:hover { color: var(--text-black); text-decoration: none; }
+/* Manage collections without JavaScript: each row's place, as a number. */
+.manage-collections__order { width: 3rem; flex: none; }
 
 /* ---------- Sharing (templates/songbooks/sharing.html) and Invitations ---------- */
 /* Edit (or Sharing alone) under a closed section break: Sharing is a link beside it. */
@@ -1097,15 +1185,6 @@ input[type="radio"]:focus-visible { outline: 1px solid var(--text-black); outlin
 .editor .sharing__invite input { flex: 1; min-width: 10rem; border-bottom: 1px solid var(--line-gray); }
 .editor .sharing__invite input:focus { border-bottom-color: var(--text-black); }
 .sharing select { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
-.sharing button:not(.button-primary),
-.invitations button:not(.button-primary) {
-  font: inherit;
-  color: var(--text-red);
-  background: none;
-  border: 0;
-  padding: 0;
-  cursor: pointer;
-}
 .sharing__people { list-style: none; margin: 0; padding: 0; }
 .sharing__people li {
   display: flex;

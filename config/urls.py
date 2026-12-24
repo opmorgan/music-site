@@ -14,6 +14,7 @@ urlpatterns = [
     path("songs/new/", song_views.song_edit, name="song_new"),
     path("songs/public/", song_views.public_song_list, name="public_song_list"),
     path("songs/recent/", song_views.recent_song_list, name="recent_song_list"),
+    path("songs/all.json", song_views.song_index, name="song_index"),
     path("songs/<slug:slug>/", song_views.song_detail, name="song_detail"),
     path("songs/<slug:slug>/edit/", song_views.song_edit, name="song_edit"),
     path("songs/<slug:slug>/delete/", song_views.song_delete, name="song_delete"),

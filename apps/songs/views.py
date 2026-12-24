@@ -2,11 +2,13 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
-from django.http import HttpResponse
+from django.db.models.functions import Lower
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
+from django.utils.html import escape
 
 from apps.songbooks.models import (FEATURED_SLUG, Collection, asks_to_share, collection_members, set_song_collections,
                                    song_audience)
@@ -17,6 +19,7 @@ from .forms import EditorForm
 from .models import Song, Visibility, can_edit, can_edit_words
 from .search import rebuild_after_commit
 from .song_format import stanzas
+from .templatetags.lyrics import truncate_at_word
 
 # How many songs the home page shows from each group, before "see all".
 HOME_SONGS = 15
@@ -62,6 +65,19 @@ def song_list(request):
         "heading": "All songs",
         "songs": Song.objects.visible_to(request.user).with_lyrics(request.user),
     })
+
+
+def song_index(request):
+    """/songs/all.json: every song the viewer can see, by title, for the
+    search boxes to list before anything is typed (js/search.js,
+    data-all-url). Each is shaped like a Pagefind result, so
+    the box shows it as one: the excerpt is its first line, escaped."""
+    songs = Song.objects.visible_to(request.user).with_lyrics(request.user).order_by(Lower("title"), "pk")
+    return JsonResponse([{
+        "url": song.get_absolute_url(),
+        "meta": {"title": song.display_title, "song_id": str(song.pk)},
+        "excerpt": escape(truncate_at_word(song.preview_text)),
+    } for song in songs], safe=False)
 
 
 def recent_song_list(request):

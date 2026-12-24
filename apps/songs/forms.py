@@ -84,9 +84,10 @@ class SongForm(forms.ModelForm):
             self.initial["lyrics"] = format_lyrics(version.sections.all())
 
     def clean_slug(self):
+        # A reserved slug ("new") gets a suffix ("new-1"), as in the editor.
         slug = self.cleaned_data["slug"]
         if slug in RESERVED_SLUGS:
-            raise forms.ValidationError("Reserved song name")
+            slug = unique_slug(slug, Song.objects.exclude(pk=self.instance.pk))
         return slug
 
     def save_version(self):
@@ -106,9 +107,11 @@ class SongForm(forms.ModelForm):
 
 
 def unique_slug(title, taken=Song.objects, reserved=RESERVED_SLUGS, fallback="song"):
-    """A slug for title that isn't reserved or already used in taken (a queryset)."""
+    """A slug for title that isn't reserved or already used in taken (a
+    queryset): "new" becomes "new-1" (no "new" is a song), a second
+    "pillow" "pillow-2"."""
     base = slugify(title)[:190] or fallback
-    slug, n = base, 1
+    slug, n = base, 0 if base in reserved else 1
     while slug in reserved or taken.filter(slug=slug).exists():
         n += 1
         slug = f"{base}-{n}"

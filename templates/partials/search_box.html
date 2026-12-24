@@ -1,0 +1,37 @@
+{% comment %}
+A search box (js/search.js). It uses the markup and class names of
+Pagefind's search box, so Pagefind's CSS styles it, but not Pagefind's
+script: ours never empties the results while searching. Empty, it lists
+every song the viewer can see (data-all-url).
+
+  id            prefix of the input's and the results' ids
+  label         the input's accessible name
+  placeholder   the input's placeholder (label, if not given)
+  results_label the results list's accessible name
+  pick          pick mode, for the collection editor: each result has a +
+                or ✓ button (the template here) instead of being a link
+  within        space-separated song URLs: only those songs are found
+
+The X at the input's right end empties it; js/search.js shows it while
+there's text.
+{% endcomment %}
+<pagefind-searchbox data-bundle-path="/pagefind/" data-base-url="/" data-all-url="{% url 'song_index' %}"{% if private_search_index %} data-private-bundle-path="/pagefind-private/"{% endif %}{% if pick %} data-pick{% endif %}{% if within %} data-within="{{ within }}"{% endif %}>
+  <div class="pf-searchbox">
+    <div class="pf-searchbox-input-wrapper">
+      <input id="{{ id }}-input" class="pf-searchbox-input" type="text" role="combobox"
+             aria-label="{{ label }}" aria-autocomplete="list" aria-controls="{{ id }}-results"
+             aria-expanded="false" autocomplete="off" autocapitalize="none" placeholder="{{ placeholder|default:label }}">
+      <button type="button" class="search-clear" aria-label="TODO: copy" hidden></button>
+    </div>
+    <div class="pf-searchbox-dropdown">
+      <div id="{{ id }}-results" class="pf-searchbox-results" role="listbox" aria-label="{{ results_label }}"></div>
+      <div class="pf-searchbox-status" hidden></div>
+    </div>
+  </div>
+  <div aria-live="polite" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;"></div>
+  {% if pick %}
+  <template class="pick-button">
+    <button type="button" class="pick-button" data-label-add="Add song to collection" data-label-remove="Remove song from collection"></button>
+  </template>
+  {% endif %}
+</pagefind-searchbox>

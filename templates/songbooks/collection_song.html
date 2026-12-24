@@ -8,12 +8,12 @@ With no song, the empty row that the script fills in for a song it adds.
 {% endcomment %}
 <li data-song="{{ song.pk|default:'' }}">
   <input type="hidden" name="songs" value="{{ song.pk|default:'' }}">
-  <a href="{{ song.get_absolute_url|default:'' }}" target="_blank">{{ song.display_title }}</a>
-  <button type="button" class="collection-songs__move" data-move="-1" aria-label="TODO: copy" hidden>↑</button>
-  <button type="button" class="collection-songs__move" data-move="1" aria-label="TODO: copy" hidden>↓</button>
+  <a class="edit-list__title" href="{{ song.get_absolute_url|default:'' }}" target="_blank">{{ song.display_title }}</a>
+  <button type="button" class="edit-list__move" data-move="-1" aria-label="TODO: copy" hidden>↑</button>
+  <button type="button" class="edit-list__move" data-move="1" aria-label="TODO: copy" hidden>↓</button>
   {% if collection %}
-  <button type="submit" form="collection-songs" name="remove" value="{{ song.pk|default:'' }}" aria-label="Remove">−</button>
+  <button type="submit" class="edit-list__remove" form="collection-songs" name="remove" value="{{ song.pk|default:'' }}" aria-label="Remove">−</button>
   {% else %}
-  <button type="button" name="remove" value="{{ song.pk|default:'' }}" aria-label="Remove">−</button>
+  <button type="button" class="edit-list__remove" name="remove" value="{{ song.pk|default:'' }}" aria-label="Remove">−</button>
   {% endif %}
 </li>

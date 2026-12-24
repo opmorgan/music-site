@@ -163,9 +163,9 @@ class PageTests(TestCase):
         self.assertNotContains(page, 'href="/tags/"')
         self.client.force_login(self.alice)
         page = self.client.get("/songs/")
-        self.assertContains(page, "<summary>Collections</summary>", count=1)
+        self.assertContains(page, "<summary data-href=\"/tags/\">Collections</summary>", count=1)
         self.assertNotContains(page, 'href="/tags/learn/"')
-        self.assertContains(page, "<summary>alice</summary>")
+        self.assertContains(page, "<summary data-href=\"/users/alice/\">alice</summary>")
         self.assertContains(page, '<a href="/users/alice/">Profile</a>')
         self.assertContains(page, '<a href="/accounts/">Account</a>')
         self.assertContains(page, 'action="/accounts/logout/"')
@@ -196,14 +196,13 @@ class PageTests(TestCase):
         unaccepted = Collection.objects.create(owner=bob, name="Not yet", slug="not-yet")
         Share.objects.create(user=self.alice, collection=unaccepted)
         page = self.client.get("/songs/").content.decode()
-        start = page.index("<summary>Collections")
+        start = page.index(">Collections</summary>")
         menu = page[start:page.index("</details>", start)]
         line = ("", 'role="separator"')
         self.assertEqual(re.findall(r'href="([^"]+)"|(role="separator")', menu), [
-            ("/tags/new/", ""), ("/tags/", ""), line,
             ("/users/alice/tags/review/", ""), ("/users/alice/tags/learn/", ""), ("/users/alice/tags/call/", ""), line,
             ("/users/bob/tags/apple/", ""), ("/users/bob/tags/zebra/", ""), line,
-            ("/tags/manage/", "")])
+            ("/tags/new/", ""), ("/tags/manage/", "")])
         self.assertIn('Apple songs <span class="private-mark">(bob)</span>', menu)
 
     def test_unknown_pages_are_404(self):

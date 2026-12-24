@@ -167,7 +167,7 @@ class ServeIndexTests(TestCase):
 class SearchBoxTests(TestCase):
     def test_search_box_uses_our_script_and_knows_where_the_index_is(self):
         page = self.client.get("/", HTTP_HOST="localhost")
-        self.assertContains(page, '<pagefind-searchbox data-bundle-path="/pagefind/" data-base-url="/">')
+        self.assertContains(page, '<pagefind-searchbox data-bundle-path="/pagefind/" data-base-url="/" data-all-url="/songs/all.json">')
         self.assertContains(page, 'src="/static/js/search.js"')
         self.assertContains(page, '<link href="/pagefind/pagefind-component-ui.css" rel="stylesheet">')
         # Pagefind's own search box script empties the results on every keystroke.

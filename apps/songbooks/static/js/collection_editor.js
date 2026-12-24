@@ -4,7 +4,8 @@
 // background through the songs form, so the editor's own fields are left
 // as they are. Each row's songs field posts the order with the editor, on
 // Save (and a new collection's songs, which has no songs form yet). A song
-// already in the collection shows ✓ in the search results instead of +.
+// already in the collection shows ✓ in the search results instead of +,
+// which takes it out.
 
 const songsForm = document.getElementById("collection-songs");
 const songs = document.querySelector(".collection-songs");
@@ -12,11 +13,10 @@ const rowTemplate = document.querySelector("template.collection-song");
 const searchBox = document.querySelector(".collection-search");
 const search = searchBox.querySelector("pagefind-searchbox");
 
-// The search box and arrows need this script (and js/search.js), so
-// they're hidden without it.
-searchBox.hidden = false;
+// The arrows need this script, so they're hidden without it. (js/search.js
+// shows the search box.)
 function showArrows(row) {
-  row.querySelectorAll(".collection-songs__move").forEach((button) => { button.hidden = false; });
+  row.querySelectorAll(".edit-list__move").forEach((button) => { button.hidden = false; });
 }
 showArrows(songs);
 
@@ -49,32 +49,21 @@ function inCollection() {
   return new Set([...songs.querySelectorAll("li[data-song]")].map((row) => row.dataset.song));
 }
 
-// + for a song not in the collection, ✓ for one that is.
+// + for a song not in the collection, ✓ for one that is (aria-pressed:
+// main.css). Clicking + adds the song, and ✓ takes it out.
 function markResults() {
   const ids = inCollection();
   search.querySelectorAll("button[data-song]").forEach((button) => {
     const added = ids.has(button.dataset.song);
-    button.textContent = added ? "✓" : "+";
-    button.disabled = added;
-    button.setAttribute("aria-label", added ? button.dataset.labelAdded : button.dataset.labelAdd);
+    button.setAttribute("aria-pressed", added);
+    button.setAttribute("aria-label", added ? button.dataset.labelRemove : button.dataset.labelAdd);
   });
 }
 
 search.addEventListener("results", markResults);
 
-search.addEventListener("click", async (event) => {
-  const button = event.target.closest("button[data-song]");
-  if (!button || button.disabled) return;
-  const id = button.dataset.song;
-  button.disabled = true;
-  let saved = false;
-  try {
-    saved = await send("add", id);
-  } catch {}  // no connection: nothing was saved
-  if (!saved) {
-    button.disabled = false;
-    return;
-  }
+// A row in the songs for a song picked in the search box (its button).
+function addRow(id, button) {
   const link = button.closest(".pf-searchbox-result").querySelector("a");
   const row = rowTemplate.content.firstElementChild.cloneNode(true);
   row.dataset.song = id;
@@ -85,10 +74,32 @@ search.addEventListener("click", async (event) => {
   showArrows(row);
   songs.append(row);
   markResults();
+}
+
+// Take a song out, from its row's − or its ✓ in the search results.
+async function remove(id) {
+  if (!(await send("remove", id))) return;
+  songs.querySelector(`li[data-song="${id}"]`).remove();
+  markResults();
+}
+
+search.addEventListener("click", async (event) => {
+  const button = event.target.closest("button[data-song]");
+  if (!button || button.disabled) return;  // disabled while it saves
+  const id = button.dataset.song;
+  button.disabled = true;
+  try {
+    if (button.getAttribute("aria-pressed") === "true") {
+      await remove(id);
+    } else if (await send("add", id)) {
+      addRow(id, button);
+    }
+  } catch {}  // no connection: nothing was saved
+  button.disabled = false;
 });
 
 songs.addEventListener("click", async (event) => {
-  const move = event.target.closest(".collection-songs__move");
+  const move = event.target.closest(".edit-list__move");
   if (move) {
     const row = move.closest("li");
     if (move.dataset.move === "-1") {
@@ -103,10 +114,6 @@ songs.addEventListener("click", async (event) => {
   if (!button) return;
   event.preventDefault();
   try {
-    if (!(await send("remove", button.value))) return;
-  } catch {
-    return;  // no connection: nothing was saved
-  }
-  button.closest("li").remove();
-  markResults();
+    await remove(button.value);
+  } catch {}  // no connection: nothing was saved
 });

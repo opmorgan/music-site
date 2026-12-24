@@ -25,29 +25,14 @@ the songs form and comes back here.
          {% if not collection %}autofocus{% endif %}>
 
   {% comment %}
-  The header's search box (js/search.js), in pick mode: each result is a
-  link, opening in a new tab, and a button from the template here.
+  A search box (partials/search_box.html) in pick mode: each result is a
+  link, opening in a new tab, and + (or ✓) to add (or take out) the song.
+  Hidden until js/search.js sets it up.
   {% endcomment %}
   <div class="nav-search collection-search" hidden>
-    <pagefind-searchbox data-bundle-path="/pagefind/" data-base-url="/" data-pick{% if private_search_index %} data-private-bundle-path="/pagefind-private/"{% endif %}>
-      <div class="pf-searchbox">
-        <div class="pf-searchbox-input-wrapper">
-          <input id="collection-search-input" class="pf-searchbox-input" type="text" role="combobox"
-                 aria-label="search for lyrics to add to collection" aria-autocomplete="list" aria-controls="collection-search-results"
-                 aria-expanded="false" autocomplete="off" autocapitalize="none" placeholder="search for lyrics to add to collection">
-        </div>
-        <div class="pf-searchbox-dropdown">
-          <div id="collection-search-results" class="pf-searchbox-results" role="listbox" aria-label="Collection search results"></div>
-          <div class="pf-searchbox-status" hidden></div>
-        </div>
-      </div>
-      <div aria-live="polite" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;"></div>
-      <template class="pick-button">
-        <button type="button" class="pick-button" data-label-add="Add song to collection" data-label-added="Song already in collection"></button>
-      </template>
-    </pagefind-searchbox>
+    {% include "partials/search_box.html" with id="collection-search" label="search for lyrics to add to collection" placeholder="Search for songs to add to collection" results_label="Collection search results" pick=True %}
   </div>
-  <ul class="collection-songs">
+  <ul class="edit-list collection-songs">
     {% for song in songs %}
     {% include "songbooks/collection_song.html" %}
     {% endfor %}

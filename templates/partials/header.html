@@ -1,26 +1,8 @@
 {% load i18n static %}<div class="navbar">
   <a class="navbar__logo" href="{% url 'home' %}">{{ site_title }}</a>
   <div class="nav-search">
-    {% comment %}
-    The search box (apps/songs/static/js/search.js). It uses the markup and
-    class names of Pagefind's search box, so Pagefind's CSS styles it, but
-    not Pagefind's script: ours never empties the results while searching.
-    {% endcomment %}
     <script src="{% static 'js/search.js' %}" defer></script>
-    <pagefind-searchbox data-bundle-path="/pagefind/" data-base-url="/"{% if private_search_index %} data-private-bundle-path="/pagefind-private/"{% endif %}>
-      <div class="pf-searchbox">
-        <div class="pf-searchbox-input-wrapper">
-          <input id="pf-sb-input" class="pf-searchbox-input" type="text" role="combobox"
-                 aria-label="Search lyrics" aria-autocomplete="list" aria-controls="pf-sb-results"
-                 aria-expanded="false" autocomplete="off" autocapitalize="none" placeholder="Search lyrics">
-        </div>
-        <div class="pf-searchbox-dropdown">
-          <div id="pf-sb-results" class="pf-searchbox-results" role="listbox" aria-label="Search results"></div>
-          <div class="pf-searchbox-status" hidden></div>
-        </div>
-      </div>
-      <div aria-live="polite" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;"></div>
-    </pagefind-searchbox>
+    {% include "partials/search_box.html" with id="pf-sb" label="Search lyrics" results_label="Search results" %}
   </div>
   {% comment %}
   Before the menu in the page, so it stays in the bar on phones (next to the
@@ -30,8 +12,8 @@
   <details class="navbar__add hover-menu">
     <summary title="Add Song or Collection" aria-label="Add Song or Collection"></summary>
     <ul>
-      <li><a href="{% url 'song_new' %}">New song</a></li>
-      <li><a href="{% url 'collection_new' %}">New collection</a></li>
+      <li><a href="{% url 'song_new' %}"><span aria-hidden="true">+</span> New song</a></li>
+      <li><a href="{% url 'collection_new' %}"><span aria-hidden="true">+</span> New collection</a></li>
     </ul>
   </details>
   <script src="{% static 'js/menus.js' %}" defer></script>
@@ -44,18 +26,16 @@
       {% for item in main_menu %}
       {% if item.menu %}
       {% comment %}
-      Collections, a menu like the account menu: a new collection and all of
-      them; the user's own (menu_collections), then those shared with them,
-      with their owners, as on the Collections page; managing theirs. Lines
-      (nav-menu__divider) part the sections. The + and ~ are only for the eye.
+      Collections, a menu like the account menu (clicking its name goes to all
+      of them: data-href, js/menus.js): the user's own (menu_collections),
+      then those shared with them, with their owners, as on the Collections
+      page; then a new collection and managing theirs. Lines
+      (nav-menu__divider) part the sections. The + is only for the eye.
       {% endcomment %}
       <li class="nav-menu">
         <details class="hover-menu">
-          <summary>{{ item.name }}</summary>
+          <summary data-href="{{ item.url }}">{{ item.name }}</summary>
           <ul>
-            <li><a href="{% url 'collection_new' %}"><span aria-hidden="true">+</span> New collection</a></li>
-            <li><a href="{{ item.url }}">All collections</a></li>
-            <li class="nav-menu__divider" role="separator"></li>
             {% if menu_collections or menu_shared_collections %}
             {% for collection in menu_collections %}
             <li><a href="{{ collection.get_absolute_url }}">{{ collection.name }}</a></li>
@@ -66,7 +46,8 @@
             {% endfor %}
             <li class="nav-menu__divider" role="separator"></li>
             {% endif %}
-            <li><a href="{% url 'collection_manage' %}"><span aria-hidden="true">~</span> Manage collections</a></li>
+            <li><a href="{% url 'collection_new' %}"><span aria-hidden="true">+</span> New collection</a></li>
+            <li><a href="{% url 'collection_manage' %}">Manage collections</a></li>
           </ul>
         </details>
       </li>
@@ -78,13 +59,14 @@
       {% endfor %}
       {% comment %}
       The account menu, the username, opens without JavaScript (like the song
-      page's "more" menu), and on hover with it (js/menus.js). Sign Out is in
-      allauth's own wording.
+      page's "more" menu), and on hover with it (js/menus.js), where clicking
+      the username goes to the profile (data-href). Sign Out is in allauth's
+      own wording.
       {% endcomment %}
       {% if user.is_authenticated %}
       <li class="nav-menu account-menu">
         <details class="hover-menu">
-          <summary>{{ user.username }}</summary>
+          <summary data-href="{% url 'profile' user.username %}">{{ user.username }}</summary>
           <ul>
             <li><a href="{% url 'profile' user.username %}">Profile</a></li>
             <li><a href="{% url 'account' %}">Account</a></li>

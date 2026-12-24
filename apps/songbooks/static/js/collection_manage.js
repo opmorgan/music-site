@@ -9,10 +9,10 @@ function renumber() {
 }
 
 rows.querySelectorAll(".manage-collections__order").forEach((field) => { field.hidden = true; });
-rows.querySelectorAll(".manage-collections__move").forEach((button) => { button.hidden = false; });
+rows.querySelectorAll(".edit-list__move").forEach((button) => { button.hidden = false; });
 
 rows.addEventListener("click", (event) => {
-  const button = event.target.closest(".manage-collections__move");
+  const button = event.target.closest(".edit-list__move");
   if (!button) return;
   const row = button.closest("li");
   if (button.dataset.move === "-1") {
